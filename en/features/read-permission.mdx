@@ -1,40 +1,25 @@
 ---
-title: "Topic Read Permission"
-description: "Restrict topic visibility by trust level"
+title: "Topic Read Permissions"
+description: "Set who can read the topic body and replies by sign-in status or tier"
 ---
 
-When publishing a topic, you can set a "read permission" so that only users at or above a specified trust level can view it — useful for content meant exclusively for veteran users.
+Use **Who can read the post** in the composer to set the audience for the topic body and its replies.
 
-## How to Set It Up
+## Set the audience
 
-<Steps>
-  <Step title="Create or edit a topic">
-    When creating a topic, the "Read Permission" dropdown below the title defaults to "Read Permission (Everyone)". You can also adjust it when editing the first post or changing the title.
-  </Step>
-  <Step title="Choose the minimum level">
-    Select the minimum trust level allowed to read: Bronze (TL0), Silver (TL1), Gold (TL2), Diamond (TL3), or King (TL4).
-  </Step>
-  <Step title="Publish">
-    After publishing, only users at that level or above can open the topic.
-  </Step>
-</Steps>
+1. Select **New post**. To change an existing topic, open **More actions** at the top of the topic and select **Edit**.
+2. Open the audience control at the right of the title field. On mobile, use the read-permission control on the compose screen.
+3. Choose **Everyone**, **Signed-in users**, or an available minimum tier. Then select **Publish** or save your changes.
 
 <Frame>
-  <img src="/images/screenshots/en/composer.png" alt="Read permission dropdown in the editor" />
+  <img src="/images/screenshots/en/topic-audience.png" alt="Audience menu in the post editor" />
 </Frame>
 
-## What Readers See
+## What readers see
 
-- **Topic lists**: restricted topics show a 🔒 icon next to the title. It's gray when you have access and red when you don't.
-- **Users without access** see a notice when opening the topic: "This topic requires trust level N to read."
-- Restricted content is never leaked to unauthorized users through email notifications, search excerpts, RSS, or other channels.
+- **Everyone** can read within the Node's visibility rules. Guests can read topics in public Nodes.
+- **Signed-in users** must sign in first.
+- **Minimum tier** requires readers to reach the selected tier. The options depend on site settings. Authors can generally set the minimum up to their own tier.
+- Readers who don't meet the requirement see only the title where the topic appears in lists. On the topic page, they see the sign-in or tier requirement. Users who can moderate the topic can still read it.
 
-<Note>
-  Admins and moderators are not affected by read permissions and can see all topics.
-</Note>
-
-## Usage Tips
-
-- Read permission restricts the entire topic (including all replies); it can't hide individual posts. For partial hiding, use [hidden content](/en/features/hidden-content) tags.
-- High level restrictions drastically reduce readership — keep "Everyone" for regular discussions.
-- For trust level rules, see [Energy and Trust Levels](/en/level).
+To restrict a single passage or link, use [hidden content](/en/features/hidden-content). See [Groups and permissions](https://www.nodeloc.com/en/permissions) for tier permissions.

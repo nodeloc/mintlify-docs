@@ -1,63 +1,75 @@
 ---
-title: "Blocks 组件"
-description: "blocks 小程序可用的全部组件、属性与取值范围"
+title: "原生组件"
+description: "用 NodeLoc 支持的组件构建帖子中的小程序界面"
 ---
 
-blocks 小程序的界面由组件树构成，站点原生渲染。你写不了 HTML，所以也不可能有 XSS。
+声明 `surface: "blocks"` 后，`render` 和 `onAction` 可以返回一个 `blocks` 组件树。NodeLoc 会按站点样式绘制组件，并把按钮操作交给处理函数。
 
-## 组件清单
+<Frame>
+  <img src="/images/screenshots/miniprogram-blocks.png" alt="拼车助手以原生组件展示界面" />
+</Frame>
 
-| 组件 | 属性 |
-|---|---|
-| `vstack` `hstack` | `gap` `align` `padding` + `children` |
-| `zstack` | `align` + `children` |
-| `text` | `value` `size` `weight` `align` |
-| `button` | `label` `icon` `variant` `action` `disabled` |
-| `image` | `url` `width` `height` `fit` `alt` |
-| `icon` | `name` `size` |
+## 组件
+
+| 类型 | 可用属性 |
+| --- | --- |
+| `vstack`、`hstack` | `children`、`gap`、`padding`、`align` |
+| `zstack` | `children`、`align` |
+| `text` | `value`、`size`、`weight`、`align` |
+| `button` | `label`、`icon`、`action`、`variant`、`disabled` |
+| `image` | `url`、`width`、`height`、`fit`、`alt` |
+| `icon` | `name`、`size` |
 | `spacer` | `size` |
-| `divider` | — |
-| `progress` | `value` `max` |
-| `input` | `name` `placeholder` `value` |
-| `select` | `name` `value` `options` |
+| `divider` | 只需 `type` |
+| `progress` | `value`、`max` |
+| `input` | `name`、`placeholder`、`value` |
+| `select` | `name`、`value`、`options` |
 
-## 取值范围
+每个对象都需要 `type`。只有三种容器支持 `children`。树的根也是组件对象。返回 `blocks: null` 可以保留现有界面。
 
-| 属性 | 可选值 |
-|---|---|
-| `size` / `gap` / `padding` | `xs` `small` `medium` `large` `xl` |
-| `align` | `start` `center` `end` `stretch` |
-| `weight` | `regular` `medium` `bold` |
-| `variant` | `primary` `secondary` `danger` `flat` |
-| `fit` | `contain` `cover` `fill` |
+## 属性和限制
 
-<Warning>
-未知的组件类型和未知的属性会被**拒绝**，不是被忽略——你以为渲染了一个按钮却什么都没出现，是应该看见的 bug，服务端会以 `E_INVALID_BLOCKS` 拒绝这次调用。
-</Warning>
+| 属性 | 可用值 |
+| --- | --- |
+| `gap`、`padding`、`size` | `xs`、`small`、`medium`、`large`、`xl` |
+| `align` | `start`、`center`、`end`、`stretch` |
+| `weight` | `regular`、`medium`、`bold` |
+| `variant` | `primary`、`secondary`、`danger`、`flat` |
+| `fit` | `contain`、`cover`、`fill` |
+| `disabled` | 布尔值 |
+| 宽度、高度和进度数值 | 整数 |
+| `url` | 以单个 `/` 开头的站内路径 |
+| `options` | 最多 100 个选项，每项包含字符串 `label` 和 `value` |
 
-组件树上限：**500 个节点 / 32 层嵌套 / 256 KB**。
+组件树最多 256 KiB、500 个组件和 32 层。组件属性字符串最多 2,000 个 Unicode 字符。未知组件或属性会触发 `E_INVALID_BLOCKS`。
 
-## 示例
+## 读取输入值
 
-```js
+将下面的对象作为 `render` 返回值里的 `blocks`。点保存后，站点调用 `onAction`，此时 `ctx.action_id` 是 `save`，输入值在 `ctx.inputs.nickname`。写入数据之前先验证该值。
+
+```json
 {
-  type: "vstack",
-  gap: "small",
-  padding: "medium",
-  children: [
-    { type: "text", value: "全场最高分", weight: "bold", size: "large" },
-    { type: "divider" },
-    { type: "progress", value: 40, max: 100 },
+  "type": "vstack",
+  "gap": "small",
+  "children": [
     {
-      type: "hstack",
-      gap: "small",
-      children: [
-        { type: "button", label: "加注", action: "raise", variant: "primary" },
-        { type: "button", label: "弃牌", action: "fold", variant: "flat" },
-      ],
+      "type": "text",
+      "value": "显示昵称",
+      "weight": "bold"
     },
-  ],
+    {
+      "type": "input",
+      "name": "nickname",
+      "placeholder": "填入昵称"
+    },
+    {
+      "type": "button",
+      "label": "保存",
+      "action": "save",
+      "variant": "primary"
+    }
+  ]
 }
 ```
 
-按钮的 `action` 会作为 `ctx.action_id` 传进 `onAction`；`input` 和 `select` 的值会收进 `ctx.inputs`。
+查看[处理函数](/miniprogram/handlers)中的完整交互示例。

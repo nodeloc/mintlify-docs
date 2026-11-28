@@ -1,63 +1,75 @@
 ---
-title: "Blocks components"
-description: "All components, props, and value ranges available to blocks mini apps"
+title: "Native Components"
+description: "Build app interfaces inside posts with NodeLoc's supported components"
 ---
 
-A blocks mini app's UI is built from a component tree, rendered natively by the site. You can't write HTML, so XSS is impossible.
+With `surface: "blocks"`, `render` and `onAction` can return a `blocks` component tree. NodeLoc renders the components using site styles and sends button actions to the handler.
 
-## Component list
+<Frame caption="The carpool app supplies its own Chinese labels when embedded on an English-language page.">
+  <img src="/images/screenshots/en/miniprogram-blocks.png" alt="A rideshare app rendered with native components" />
+</Frame>
 
-| Component | Props |
-|---|---|
-| `vstack` `hstack` | `gap` `align` `padding` + `children` |
-| `zstack` | `align` + `children` |
-| `text` | `value` `size` `weight` `align` |
-| `button` | `label` `icon` `variant` `action` `disabled` |
-| `image` | `url` `width` `height` `fit` `alt` |
-| `icon` | `name` `size` |
+## Components
+
+| Type | Supported properties |
+| --- | --- |
+| `vstack`, `hstack` | `children`, `gap`, `padding`, `align` |
+| `zstack` | `children`, `align` |
+| `text` | `value`, `size`, `weight`, `align` |
+| `button` | `label`, `icon`, `action`, `variant`, `disabled` |
+| `image` | `url`, `width`, `height`, `fit`, `alt` |
+| `icon` | `name`, `size` |
 | `spacer` | `size` |
-| `divider` | — |
-| `progress` | `value` `max` |
-| `input` | `name` `placeholder` `value` |
-| `select` | `name` `value` `options` |
+| `divider` | `type` only |
+| `progress` | `value`, `max` |
+| `input` | `name`, `placeholder`, `value` |
+| `select` | `name`, `value`, `options` |
 
-## Value ranges
+Each object has a `type`. Only the three containers support `children`. The root is itself a component object. Return `blocks: null` to keep the current interface.
 
-| Prop | Allowed values |
-|---|---|
-| `size` / `gap` / `padding` | `xs` `small` `medium` `large` `xl` |
-| `align` | `start` `center` `end` `stretch` |
-| `weight` | `regular` `medium` `bold` |
-| `variant` | `primary` `secondary` `danger` `flat` |
-| `fit` | `contain` `cover` `fill` |
+## Properties and limits
 
-<Warning>
-Unknown component types and unknown props are **rejected**, not ignored — if you think you rendered a button but nothing shows up, that's a bug you should be able to see, and the server rejects the invocation with `E_INVALID_BLOCKS`.
-</Warning>
+| Property | Allowed values |
+| --- | --- |
+| `gap`, `padding`, `size` | `xs`, `small`, `medium`, `large`, `xl` |
+| `align` | `start`, `center`, `end`, `stretch` |
+| `weight` | `regular`, `medium`, `bold` |
+| `variant` | `primary`, `secondary`, `danger`, `flat` |
+| `fit` | `contain`, `cover`, `fill` |
+| `disabled` | Boolean |
+| Width, height, and progress values | Integers |
+| `url` | A same-site path beginning with a single `/` |
+| `options` | Up to 100 options, each with string fields `label` and `value` |
 
-Component tree limits: **500 nodes / 32 levels of nesting / 256 KB**.
+A tree is limited to 256 KiB, 500 components, and 32 levels. String properties have a limit of 2,000 Unicode characters. Unknown components or properties return `E_INVALID_BLOCKS`.
 
-## Example
+## Read input values
 
-```js
+Use the object below as the `blocks` field returned by `render`. Pressing **Save** invokes `onAction` with `ctx.action_id` set to `save` and the input value in `ctx.inputs.nickname`. Validate the value before storing it.
+
+```json
 {
-  type: "vstack",
-  gap: "small",
-  padding: "medium",
-  children: [
-    { type: "text", value: "Table high score", weight: "bold", size: "large" },
-    { type: "divider" },
-    { type: "progress", value: 40, max: 100 },
+  "type": "vstack",
+  "gap": "small",
+  "children": [
     {
-      type: "hstack",
-      gap: "small",
-      children: [
-        { type: "button", label: "Raise", action: "raise", variant: "primary" },
-        { type: "button", label: "Fold", action: "fold", variant: "flat" },
-      ],
+      "type": "text",
+      "value": "Display name",
+      "weight": "bold"
     },
-  ],
+    {
+      "type": "input",
+      "name": "nickname",
+      "placeholder": "Enter a display name"
+    },
+    {
+      "type": "button",
+      "label": "Save",
+      "action": "save",
+      "variant": "primary"
+    }
+  ]
 }
 ```
 
-A button's `action` is passed to `onAction` as `ctx.action_id`; the values of `input` and `select` are collected into `ctx.inputs`.
+See [Handlers](/en/miniprogram/handlers) for a complete interactive example.

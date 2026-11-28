@@ -1,66 +1,47 @@
 ---
 title: "Sign Up & Sign In"
-description: "Create a NodeLoc account, multiple login methods, and account security settings"
+description: "Register for NodeLoc, sign in, and manage passkeys, two-step verification, and your profile"
 ---
 
-## Create an Account
+## Create an account
 
-<Steps>
-  <Step title="Open the registration page">
-    Visit [nodeloc.com](https://www.nodeloc.com) and click the "Sign Up" button in the top-right corner.
-  </Step>
-  <Step title="Enter your information">
-    Enter your email, username, and password. The username can be changed once in Preferences after registration.
-  </Step>
-  <Step title="Verify your email">
-    You'll receive a verification email after registering — click the link in the email to complete verification. Accounts with unverified emails have limited access to some features.
-  </Step>
-</Steps>
+1. Open the [NodeLoc sign-up page](https://www.nodeloc.com/en/register). If a friend shared an invite link, you can start there.
+2. Enter an email address you can access, select **Send code**, and enter the six-digit code from your inbox.
+3. Choose a username and password. Read and accept the terms of service and privacy policy, and agree to follow the community guidelines. Enter an invite code if there's a field for it and you have one.
+4. Select **Sign up**. If the form asks for a reason for joining, enter it and submit your application. You can sign in after receiving the approval email.
 
-<Tip>
-  Use a real, accessible email address. You'll need it to recover a forgotten password, and important notifications are sent to your email.
-</Tip>
+Your username stays the same after registration. You can change your **Display name** in your profile settings. After creating your account, start the [newcomer guide](https://www.nodeloc.com/en/onboarding) to learn how the community works.
 
-## Third-Party Login
+## Third-party sign-in
 
-In addition to email and password, NodeLoc supports the following login methods:
+Sign in with your username or email and password, or choose one of the providers shown on the sign-in page. If you already have an account, you can connect a provider under **Settings → Account → Third-party login**.
 
-| Method | Description |
-| --- | --- |
-| Google | One-click login with your Google account |
-| GitHub | Log in with your GitHub account |
-| X (Twitter) | Log in with your X account |
-| Telegram | Log in with your Telegram account |
-| Passkey | Log in with a device passkey such as fingerprint or face recognition |
-
-The first time you log in with a third-party account, a linked account is created automatically. We recommend binding an email address under Preferences → Email after logging in, so you can still sign in if the third-party account has issues.
-
-## Reset Your Password
-
-1. Click "Forgot password" on the login page.
-2. Enter your registered email and the system will send a reset link.
-3. Click the link in the email to set a new password.
-
-## Account Security Tips
-
-- **Use a strong password**: include uppercase and lowercase letters, numbers, and symbols, and don't reuse passwords from other sites.
-- **Add a Passkey**: add a passkey under Preferences → Security for faster, more secure logins.
-- **Review login activity regularly**: you can view recent active sessions under Preferences → Security.
-- **Beware of phishing**: NodeLoc's official domain is `nodeloc.com` — never enter your forum password on other websites.
-
-## Complete Your Profile
-
-After logging in, visit [Preferences → Profile](https://www.nodeloc.com/my/preferences/profile) to set:
-
-- Avatar and user card background (Silver Member TL1 and above)
-- Bio and signature
-- Public information such as website and location
-- [Telegram notifications](/en/common/telegram) linking
+When registration review is enabled, new users must apply by email. If a provider doesn't supply a verified email address, register by email first and connect the provider in settings.
 
 <Frame>
-  <img src="/images/screenshots/en/preferences-profile.png" alt="Profile settings page" />
+  <img src="/images/screenshots/en/login.png" alt="NodeLoc sign-in form with password, passkey and provider options" />
 </Frame>
 
-<Note>
-  For a full description of all settings, see [Preferences](/en/account/preferences).
-</Note>
+## Reset your password
+
+1. Open the [sign-in page](https://www.nodeloc.com/en/login) and select **Forgot password?**.
+2. Enter your registered email and select **Send reset email**.
+3. Open the email link within one hour and set a new password. Check your spam folder if the email doesn't arrive.
+
+## Secure your account
+
+Open [Settings → Account](https://www.nodeloc.com/en/settings#account) to change your password and manage these settings.
+
+- To turn on **Two-step verification**, scan the QR code with your authenticator. On a phone, you can open the setup link directly in the authenticator. If you cannot scan the code, copy the setup key and add it manually. Enter the six-digit code from the app, then save the backup codes shown in the confirmation dialog. They are displayed once and can each be used once.
+- Add a **passkey** on a supported device and browser. You can confirm sign-in with your fingerprint, face, or device screen lock.
+- Review **Signed-in devices** and sign out devices you no longer use or recognize.
+
+## Complete your profile
+
+In [Settings → Profile](https://www.nodeloc.com/en/settings#profile), upload an avatar and cover, and add your display name, bio, location, and website. You can also set a signature and choose what appears on your profile.
+
+<Frame>
+  <img src="/images/screenshots/en/preferences-profile.png" alt="Profile tab in Settings" />
+</Frame>
+
+For other settings, see [Preferences](/en/account/preferences).

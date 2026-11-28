@@ -1,105 +1,68 @@
 ---
 title: "app.json 与 readme"
-description: "小程序清单文件的字段说明、readme.md 展示规则与 placement 投放方式的选择"
+description: "声明小程序的运行界面、权限、安装方式和设置项"
 ---
 
 ## app.json
 
-项目根目录的 `app.json` 是平台唯一读取的配置文件：
+CLI 从项目根目录的 `app.json` 读取构建入口和发布清单。下例是一个可以放进多个帖子的计数器。
 
 ```json
 {
-  "slug": "my-game",
-  "name": "My game",
+  "slug": "my-counter",
+  "name": { "zh_CN": "我的计数器", "en": "My Counter" },
   "entry": "src/main.js",
-  "scopes": ["kv"],
+  "kind": "applet",
   "surface": "blocks",
-  "placement": "single",
+  "placement": "many",
+  "scopes": ["kv"],
   "triggers": [],
   "domains": [],
   "settings": []
 }
 ```
 
-| 字段 | 必填 | 说明 |
-|---|---|---|
-| `slug` | 是 | 小写字母、数字、短横线，全站唯一，出现在 URL 里 |
-| `name` | 是 | 目录里显示的名字 |
-| `entry` | 是 | 打包入口文件 |
-| `scopes` | 否 | 申请的权限，见[权限与数据](/miniprogram/handlers#权限与数据) |
-| `surface` | 否 | `blocks`（默认）、`webview`（需管理员单独授予）或 `service`（[机器人](/miniprogram/bots)，没有界面） |
-| `placement` | 否 | `single`（默认）或 `many`，见下文 |
-| `triggers` | 否 | 订阅的站点事件，见[机器人](/miniprogram/bots#被什么唤醒) |
-| `domains` | 否 | 允许访问的精确主机名，逐个送审，见[机器人](/miniprogram/bots#访问外部服务) |
-| `settings` | 否 | 安装时要问的字段，见下文 |
+| 字段 | 用途 |
+| --- | --- |
+| `slug` | 应用的唯一标识，也用于详情页地址。最长 64 个字符，须以小写英文字母或数字开头，余下可用小写英文字母、数字和短横线，不能全为数字。 |
+| `name` | 创建应用时使用的显示名称，可给一个字符串或按语言提供名称。 |
+| `entry` | CLI 打包入口，相对于项目根目录。 |
+| `kind` | 目录分类，可选 `applet`、`game`、`bot`。 |
+| `surface` | `blocks` 使用[原生组件](/miniprogram/blocks)，这是默认值。`webview` 使用隔离的网页界面，需要站方授权。`service` 用于无界面的[机器人](/miniprogram/bots)。 |
+| `placement` | `single` 全站一处，为默认值。`many` 允许在多处安装。 |
+| `scopes` | 运行代码所需的[权限](/miniprogram/handlers#权限与数据)。 |
+| `triggers` | 小程序订阅的[站点事件](/miniprogram/bots)。 |
+| `domains` | `http.fetch` 使用的精确主机名，最多 50 个。填写 `api.example.com` 这样的主机名，由站方授权。 |
+| `settings` | 向机器人安装者收集设置的表单定义，见下文。 |
+| `pin_installs` | 设为 `true` 时，审核通过后，现有帖子嵌入继续运行原来的版本。 |
 
-平台只读取上面这些字段，其余内容不会被上传。
+`single` 适合全站只有一份的活动。帖子中的 `single` 应用只能由作者或有应用管理权限的工作人员嵌入。`many` 适合各自有数据的投票、计数器或节点机器人。每个安装有独立的共享数据区。需要跨安装共享少量数据时，可申请 `kv.app`。
 
-## placement：投放方式
+## 机器人安装设置
 
-| 取值 | 含义 | 谁能投放 | 适合 |
-|---|---|---|---|
-| `single` | 全站只应存在一处 | 只有作者和 staff | 全站排行榜、共享世界、赛季积分 |
-| `many` | 每处一份才合理 | 任何人放进自己的帖子 | 投票、报名、倒计时、骰子、换算器 |
-
-<Warning>
-**每个安装有各自独立的共享区。** 有全站排行榜的小程序必须是 `single`——投放到两处就等于把榜劈成两半。
-</Warning>
-
-**它对节点安装同样生效。** 声明 `single` 的小程序全站只能存在于一处——一个帖子或一个节点，第二处一律拒绝。给节点主装的[机器人](/miniprogram/bots)几乎总是 `many`：每个节点各留自己的问候记录、自己的规则、自己的待办提醒。只有当整个小程序的意义就是「一份共享的东西」时才用 `single`，而且先考虑 `kv.app`——它跨安装共享，能让 `many` 变得安全。
-
-## settings：安装时要问什么
-
-需要被告知点什么的小程序——一个接口地址、一把密钥、一个分类——把字段声明出来，安装表单据此渲染：
+在 `app.json` 的 `settings` 数组中声明字段。安装者在节点管理页填写值，处理函数通过 `ctx.config` 读取。
 
 ```json
 {
   "settings": [
-    { "key": "endpoint",
-      "label": { "en": "API endpoint", "zh_CN": "API 地址" },
-      "type": "url", "required": true,
-      "description": { "zh_CN": "字段下方显示的说明。" } },
-    { "key": "api_key", "label": "API 密钥", "type": "secret", "required": true },
-    { "key": "action", "type": "enum", "options": ["flag", "off"], "default": "flag" },
-    { "key": "watch", "type": "boolean", "default": false }
+    {
+      "key": "welcome",
+      "type": "markdown",
+      "label": { "zh_CN": "欢迎语", "en": "Welcome message" },
+      "description": { "zh_CN": "发布到成员的新主题中。", "en": "Posted in a member's new topic." },
+      "required": true
+    },
+    { "key": "enabled", "type": "boolean", "label": "启用问候", "default": true }
   ]
 }
 ```
 
-类型：`string` `text` `markdown` `secret` `url` `integer` `boolean` `enum`，最多 20 个字段。`url` 只接受 https，`enum` 必须给 `options`。`markdown` 用和发帖一样的编辑器填写，支持 @ 用户、表情和预览，长度上限与帖子相同——适合欢迎语、公告这类会原样发出去的内容。
+每个清单最多 20 个设置项。`key` 以小写英文字母开头，使用小写英文字母、数字和下划线，最长 40 个字符。`label` 和 `description` 支持字符串和语言映射。可选类型有 `string`、`text`、`markdown`、`secret`、`url`、`integer`、`boolean`、`enum`。`url` 值须以 `https://` 开头，`enum` 用 `options` 提供选项。
 
-填好的值作为 `ctx.config` 交给 handler。不声明 `settings` 也行，`ctx.config` 就是管理员手工填进去的东西。
-
-<Note>
-**`label` 和 `description` 可以按语言写。** 读这张表的是节点主——在一个不讲英文的论坛上摆一排英文字段，等于一张没人填得下去的表。回退顺序是：精确匹配 → 同语言的其他地区写法 → 英文。
-</Note>
-
-<Warning>
-**`secret` 类型的值永远不会回传给浏览器**，包括填它的那个人的浏览器。表单显示「已设置」，留空即保持不变——一个显示不了值的表单，不能把「空」读成「清除」。
-</Warning>
+浏览器的安装设置接口会遮盖 `secret` 类型的值。保存时留空可保留之前的值。处理函数可以读取该值，只应将它用于相应的服务调用。
 
 ## readme.md
 
-项目根目录的 `readme.md` 随代码一起上传，渲染成 Markdown 显示在小程序详情页（`/apps/<slug>`）。这是别人决定要不要点开你的小程序之前唯一会读的东西——`app.json` 里的 `name` 只有一行，讲不清楚。
+CLI 会随版本上传项目根目录的 `readme.md`，用于应用详情页的 Markdown 说明。请写清用途、操作方式和安装所需的权限。代码和说明同属一个版本，修改说明时提交一个新版本。文档上限为 64 KiB。
 
-写法就是普通 Markdown：标题、列表、粗体、链接、代码块都支持，和发帖用的是同一套渲染器：
-
-```markdown
-# My game
-
-一句话说清这是什么。
-
-## 怎么玩
-
-1. 点「开始」
-2. ...
-
-## 计分
-```
-
-需要注意：
-
-- **readme 跟着版本走，不跟着小程序走。** 上传哪一版，页面就显示哪一版的 readme；审核员看到的也是这一份。改 readme 要重新提交版本——写着「骰子工具」通过审核的小程序，不能过几天自己改成别的说明。
-- 没有 `readme.md` 也能发布，页面上不显示这一节。
-- 上限 **64 KB**。
-- 不用 CLI 也行：作者中心（`/apps/authoring/<slug>`）的提交表单里有同一个字段，会自动带上你上一版写的内容。
+接下来可以查看[处理函数](/miniprogram/handlers)或[审核与发布](/miniprogram/publishing)。

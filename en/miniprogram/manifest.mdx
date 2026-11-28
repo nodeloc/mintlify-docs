@@ -1,105 +1,68 @@
 ---
-title: "app.json and readme"
-description: "Field reference for the mini app manifest, readme.md display rules, and how to choose a placement"
+title: "app.json and Readme"
+description: "Declare an app's surface, permissions, placement, and settings"
 ---
 
 ## app.json
 
-The `app.json` in the project root is the only config file the platform reads:
+The CLI reads the build entry and version manifest from `app.json` in the project root. This example defines a counter that can be embedded in multiple posts.
 
 ```json
 {
-  "slug": "my-game",
-  "name": "My game",
+  "slug": "my-counter",
+  "name": { "en": "My Counter", "zh_CN": "我的计数器" },
   "entry": "src/main.js",
-  "scopes": ["kv"],
+  "kind": "applet",
   "surface": "blocks",
-  "placement": "single",
+  "placement": "many",
+  "scopes": ["kv"],
   "triggers": [],
   "domains": [],
   "settings": []
 }
 ```
 
-| Field | Required | Description |
-|---|---|---|
-| `slug` | Yes | Lowercase letters, digits, hyphens; unique site-wide; appears in the URL |
-| `name` | Yes | Name shown in the directory |
-| `entry` | Yes | Entry file for bundling |
-| `scopes` | No | Requested permissions; see [Permissions and data](/en/miniprogram/handlers#权限与数据) |
-| `surface` | No | `blocks` (default), `webview` (requires a separate admin grant), or `service` (a [bot](/en/miniprogram/bots), with no interface) |
-| `placement` | No | `single` (default) or `many`; see below |
-| `triggers` | No | Subscribed site events; see [Bots](/en/miniprogram/bots#what-wakes-it) |
-| `domains` | No | Exact hostnames the app may reach, approved one at a time; see [Bots](/en/miniprogram/bots#reaching-outside) |
-| `settings` | No | What the install form asks for; see below |
+| Field | Purpose |
+| --- | --- |
+| `slug` | The app's unique identifier and the last segment of its detail URL. Use up to 64 characters. Start with a lowercase Latin letter or digit. Use lowercase Latin letters, digits, and hyphens for the remainder. Include at least one non-digit character. |
+| `name` | The display name used when the CLI first creates the app. Supply a string or a map of localized names. |
+| `entry` | The CLI's build entry point, relative to the project root. |
+| `kind` | The directory category. Supported values are `applet`, `game`, and `bot`. |
+| `surface` | `blocks` uses [native components](/en/miniprogram/blocks) and is the default. `webview` uses an isolated web page and requires staff approval. `service` runs a [bot](/en/miniprogram/bots) with no interface. |
+| `placement` | `single` allows one live placement across the site and is the default. `many` allows multiple installations. |
+| `scopes` | The [permissions](/en/miniprogram/handlers#permissions-and-data) the bundle needs. |
+| `triggers` | The [site events](/en/miniprogram/bots) the app subscribes to. |
+| `domains` | Up to 50 exact hostnames for `http.fetch`. List hostnames such as `api.example.com` for staff approval. |
+| `settings` | The schema for the bot's installation form. |
+| `pin_installs` | Set to `true` to keep existing post embeds on their prior versions when the new version is approved. |
 
-The platform only reads the fields above; anything else is not uploaded.
+Use `single` for a site-wide activity that should have one installation. The author or staff with app management permission can embed a `single` app. Use `many` for installations such as polls, counters, and Node bots that each need their own data. Each installation has a separate shared data store. Request `kv.app` when a small amount of data must be shared across installations.
 
-## placement: placement options
+## Bot installation settings
 
-| Value | Meaning | Who can place it | Good for |
-|---|---|---|---|
-| `single` | Only one instance should exist site-wide | Only the author and staff | Site-wide leaderboards, shared worlds, seasonal points |
-| `many` | Each location gets its own copy | Anyone can put it in their own topics | Polls, sign-ups, countdowns, dice, unit converters |
-
-<Warning>
-**Each installation has its own independent shared region.** A mini app with a site-wide leaderboard must be `single` — placing it in two locations splits the leaderboard in half.
-</Warning>
-
-**It governs nodes too.** A `single` app can exist in one place — one post or one node — and a second anywhere is refused. A [bot](/en/miniprogram/bots) meant for node owners to install is almost always `many`: each node keeps its own greeting log, its own rules, its own pending reminders. Use `single` only when the whole point of the app is one shared thing, and reach for `kv.app` first — it shares across installs and makes `many` safe.
-
-## settings: what to ask at install time
-
-An app that needs to be told something — an endpoint, a key, a category — declares the fields, and the install form renders them:
+Declare fields in the `settings` array. Installers enter the values in Node management. Handlers read them through `ctx.config`.
 
 ```json
 {
   "settings": [
-    { "key": "endpoint",
-      "label": { "en": "API endpoint", "zh_CN": "API 地址" },
-      "type": "url", "required": true,
-      "description": { "en": "Shown under the field." } },
-    { "key": "api_key", "label": "API key", "type": "secret", "required": true },
-    { "key": "action", "type": "enum", "options": ["flag", "off"], "default": "flag" },
-    { "key": "watch", "type": "boolean", "default": false }
+    {
+      "key": "welcome",
+      "type": "markdown",
+      "label": { "en": "Welcome message", "zh_CN": "欢迎语" },
+      "description": { "en": "Posted in a member's new topic.", "zh_CN": "发布到成员的新主题中。" },
+      "required": true
+    },
+    { "key": "enabled", "type": "boolean", "label": "Enable greeting", "default": true }
   ]
 }
 ```
 
-Types: `string` `text` `markdown` `secret` `url` `integer` `boolean` `enum`, at most 20 fields. `url` accepts https only; `enum` needs `options`. `markdown` is filled in with the same editor a post is written in, with @-mentions, emoji and preview, and is allowed a post's length — for greetings, notices and anything else the app will publish as is.
+A manifest can declare up to 20 settings. Start each `key` with a lowercase Latin letter and use lowercase Latin letters, digits, or underscores up to 40 characters. Labels and descriptions accept strings and locale maps. The field types are `string`, `text`, `markdown`, `secret`, `url`, `integer`, `boolean`, and `enum`. A URL must start with `https://`. Provide an `options` array for an enum.
 
-Whatever is filled in arrives as `ctx.config`. Declare nothing and `ctx.config` is whatever an admin put there by hand.
-
-<Note>
-**`label` and `description` may be written per locale.** Node owners are the audience for this form, and a form of English fields on a forum that does not speak English is a form nobody can fill in. Fallback runs exact, then the same language written for anywhere else, then English.
-</Note>
-
-<Warning>
-**A `secret` is never sent back to a browser** — not even the browser of the person who typed it. The form shows it as already set, and leaving it blank keeps it: a form that cannot show a value must not read blank as "clear it".
-</Warning>
+The installation settings API masks fields of type `secret` in browser responses. Leaving one blank when saving keeps its previous value. Handlers can read the value and should only use it for the intended service call.
 
 ## readme.md
 
-The `readme.md` in the project root is uploaded together with the code, rendered as Markdown, and shown on the mini app's detail page (`/apps/<slug>`). It's the only thing people read before deciding whether to open your mini app — the `name` in `app.json` is a single line and can't tell the story.
+The CLI uploads the root `readme.md` with the bundle. NodeLoc renders it as Markdown on the detail page. Describe what the app does, how to use it, and what permissions it requires. Submit a new version to update the text. The limit is 64 KiB.
 
-It's plain Markdown: headings, lists, bold, links, and code blocks are all supported, rendered by the same renderer as posts:
-
-```markdown
-# My game
-
-One sentence explaining what this is.
-
-## How to play
-
-1. Click "Start"
-2. ...
-
-## Scoring
-```
-
-Things to know:
-
-- **The readme follows the version, not the mini app.** Whichever version you upload is the version whose readme the page shows; reviewers see that same copy. Changing the readme requires submitting a new version — a mini app approved as a "dice tool" can't quietly rewrite its description a few days later.
-- You can publish without a `readme.md`; this section simply won't appear on the page.
-- Limit: **64 KB**.
-- The CLI isn't required: the submission form in the author center (`/apps/authoring/<slug>`) has the same field, pre-filled with whatever you wrote in the previous version.
+See [Handlers](/en/miniprogram/handlers) and [Review and release](/en/miniprogram/publishing).

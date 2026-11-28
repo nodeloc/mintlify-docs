@@ -1,104 +1,74 @@
 ---
 title: "Quickstart"
-description: "Install the nodeloc-apps CLI and walk through the full flow: login, project init, playtest hot-reload, and submitting for review"
+description: "Use the browser or the nodeloc-apps CLI to build, test, and submit your first version"
 ---
 
-There are two ways to publish a mini app: **web publishing** (install nothing; good for small changes and a first try) and the **CLI** (write code locally, hot-reload, view logs; recommended).
+This example builds a counter with native blocks. It uses `kv` to store the count for the current user in the current install. Sign in to NodeLoc with an account that can create apps.
 
-## Option A: web publishing
+## Playtest in the browser
 
-<Steps>
-  <Step title="Open the author center">
-    Visit [www.nodeloc.com/apps/authoring](https://www.nodeloc.com/apps/authoring).
-  </Step>
-  <Step title="Create a mini app">
-    Click "New app" and fill in a name and slug (lowercase letters, digits, hyphens).
-  </Step>
-  <Step title="Paste your code">
-    Paste your handler code into the editor and check the permissions you need.
-  </Step>
-  <Step title="Submit for review">
-    Wait for an admin to review. Once approved, place the mini app into a topic from its detail page — see [Review and publishing](/en/miniprogram/publishing).
-  </Step>
-</Steps>
+1. Open [Develop apps](https://www.nodeloc.com/en/apps/authoring) and create a **Mini-app**. Use lowercase letters, digits, and hyphens in the slug.
+2. On the app card, open **Playtest**, paste the JavaScript below, select the native component surface, and request `kv`. You can select multiple placements for this example.
+3. Save and playtest. Select **Add one** in the playtest area on the same page. Only the author can see a private playtest.
 
-## Option B: CLI (recommended)
+```javascript
+function screen(count) {
+  return {
+    type: "vstack",
+    gap: "small",
+    children: [
+      { type: "text", value: `Clicks: ${count}` },
+      { type: "button", label: "Add one", action: "bump", variant: "primary" },
+    ],
+  };
+}
 
-### Installation
+export async function render(ctx, api) {
+  const count = (await api.kv.get("count")) ?? 0;
+  return { blocks: screen(count), state: { count } };
+}
 
-Requires **Node.js 22 or later**. The CLI is not yet published to the npm registry, so install it from source:
-
-```bash
-git clone https://github.com/nodeloc/nodeloc-apps-cli.git
-cd nodeloc-apps-cli
-npm install -g .
-
-nodeloc-apps --help
+export async function onAction(ctx) {
+  const count = ctx.state?.count ?? 0;
+  if (ctx.action_id !== "bump") {
+    return { blocks: screen(count), state: { count } };
+  }
+  const next = count + 1;
+  return {
+    blocks: screen(next),
+    state: { count: next },
+    effects: [{ type: "kv.set", key: "count", value: next }],
+  };
+}
 ```
 
-### Logging in
+## Develop with the CLI
+
+The CLI requires Node.js 22 or later. During login, the terminal prints a link and a verification code. Open the link and check that the code matches the terminal before approving.
 
 ```bash
+npm install -g @nodeloc/apps-cli
 nodeloc-apps login --site https://www.nodeloc.com
+nodeloc-apps init my-counter --template counter
+cd my-counter
 ```
 
-The terminal prints a verification code and a link. Open the link in your browser, **check that the code on the page matches the one in your terminal** (if it doesn't, close the page — that approval request wasn't initiated by you), click "Approve", and the terminal receives credentials automatically.
-
-Credentials are stored in `~/.config/nodeloc-apps/credentials.json`, readable only by you. This key can only publish your own mini apps — it can't do anything else on the site. Running `login` again immediately invalidates the previous key.
+`counter` creates a native component example. The `race` and `bot` templates are also available. The project uses `app.json` for its manifest and `src/main.js` as the default entry. Add `readme.md` at the project root if you want app instructions.
 
 ```bash
-nodeloc-apps whoami    # Show the currently logged-in identity
-nodeloc-apps logout    # Delete the credentials on this machine
+nodeloc-apps dev
+nodeloc-apps playtest
 ```
 
-<Tip>
-**CI or machines without a browser**: click "Generate key" on the author page and use environment variables instead (they take precedence over credentials saved by `login`):
+`dev` bundles and checks your app locally. `playtest` pushes to your private install and watches for JavaScript changes in the entry directory. Press Ctrl+C when finished. To see the native components directly, paste the code into the web playtest form.
+
+## Submit a version
 
 ```bash
-export NODELOC_APPS_SITE=https://www.nodeloc.com
-export NODELOC_APPS_API_KEY=...
-export NODELOC_APPS_API_USERNAME=your-username
-```
-</Tip>
-
-### Initialize a project
-
-```bash
-nodeloc-apps init my-game --template counter   # counter | race
-cd my-game
+nodeloc-apps upload --note "Update counter"
+nodeloc-apps logs --limit 50
 ```
 
-```
-my-game/
-  app.json        # Config read by the platform
-  readme.md       # Intro shown on the detail page, optional
-  src/main.js     # Entry point; the template runs as-is
-```
+`upload` makes the submitted version effective immediately. After the first submission, use **Publish to directory** in the browser to list the app. The CLI reports the approval status of any requested external hosts. See [Publishing and installation](/en/miniprogram/publishing).
 
-| Template | Contents |
-|---|---|
-| `counter` | Minimal blocks example: one button, one counter |
-| `race` | Multiplayer blocks example: whoever presses first scores, demonstrating the trusted pattern of "the client only says 'I pressed'; the handler decides who wins" |
-
-### Development loop
-
-```bash
-nodeloc-apps dev        # Bundle + static checks, no upload
-nodeloc-apps playtest   # Push to a private installation only you can see; re-pushes automatically on file changes
-nodeloc-apps upload --note "Added a leaderboard"   # Submit for review
-nodeloc-apps logs --limit 50              # View runtime logs
-```
-
-- `dev` inlines relative imports into a single module and catches patterns the server would definitely reject (missing `render` export, `eval`, `node:` built-ins, browser globals, `fetch`).
-- The `playtest` installation **is visible only to you**, needs no review, and can be experimented with freely. It watches `.js` changes under `src/`, re-pushes on save, and the page refreshes automatically.
-- `logs` prints the handler, result, duration, and error code for each invocation:
-
-```text
-14:32:07  render    ok           12ms
-14:32:11  onAction  ok            8ms
-14:32:19  onAction  error        31ms  E_SCOPE_DENIED
-```
-
-<Card title="Next: configure app.json" icon="file-code" href="/en/miniprogram/manifest">
-  Learn about every field the platform reads
-</Card>
+CLI credentials are scoped to developer endpoints. Run `nodeloc-apps whoami` to check your identity or `nodeloc-apps logout` to remove local credentials. For automated environments, use `NODELOC_APPS_SITE`, `NODELOC_APPS_API_USERNAME`, and `NODELOC_APPS_API_KEY`. Keep the key in your execution environment's secret store.

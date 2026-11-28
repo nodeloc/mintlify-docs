@@ -1,203 +1,108 @@
 ---
-title: "Writing handlers"
-description: "Handler signatures, ctx context fields, render/onAction and webview/onMessage patterns, background handlers, reads via api and writes via effects"
+title: "Handlers"
+description: "Render interfaces, handle interactions, and declare effects in the NodeLoc sandbox"
 ---
 
-Every handler has the signature `(ctx, api)` and may be async. Each handler returns the `{ blocks, state, effects }` triple:
+Export JavaScript handlers from the app entry point. They receive `ctx` followed by `api`. NodeLoc supplies the context and the data the handler can read. Return JSON-serializable results and declare writes in an `effects` array. NodeLoc checks permissions, data, and quotas before applying the effects.
 
-- `blocks`: the component tree; `null` means the UI doesn't need to change
-- `state`: local state passed back to you on the next invocation
-- `effects`: operations such as writing data or sending notifications, declared so the site can validate each one and commit them in a single transaction
+## Context
 
-## ctx: context
+| Field | Purpose |
+| --- | --- |
+| `ctx.install_id`, `ctx.version` | Installation ID and current version number |
+| `ctx.user` | The member's `id`, `username`, and `avatar_url`. Its value is `null` for anonymous calls. Background calls omit the field. |
+| `ctx.post_id`, `ctx.topic_id`, `ctx.category_id` | Post, topic, and Node IDs for a post installation |
+| `ctx.config` | [Settings](/en/miniprogram/manifest#bot-installation-settings) supplied at installation |
+| `ctx.state` | Short-lived interface state returned by the previous call |
+| `ctx.action_id`, `ctx.inputs` | Button action name and form values passed to `onAction` |
+| `ctx.method`, `ctx.params` | Method name and parameters passed to `onMessage` |
+| `ctx.event`, `ctx.data` | Site event name and event payload passed to `onTrigger` |
 
-```json
-{
-  "install_id": 12,
-  "version": 3,
-  "locale": "zh_CN",
-  "config": {},
-  "topic_id": 481,
-  "post_id": 1902,
-  "category_id": 5,
-  "user": { "id": 7, "username": "ada", "avatar_url": "..." },
-  "state": {}
-}
-```
+## Native interface
 
-| Field | Description |
-|---|---|
-| `install_id` / `version` | Current installation and version number |
-| `locale` | Current user's language |
-| `config` | Configuration provided at install time |
-| `topic_id` / `post_id` / `category_id` | Where the mini app sits in the topic |
-| `user` | Current user; `null` for anonymous visitors |
-| `state` | The state returned by the previous handler invocation |
-| `action_id` / `inputs` | `onAction` only: the action of the clicked button and the form inputs |
-| `method` / `params` | `onMessage` only: the method called by the page and its parameters |
+`render` returns a [component tree](/en/miniprogram/blocks). Button presses go to `onAction`, which can return an updated tree and state. The state token is tied to the installation and viewer and expires after six hours. Use KV for data that should survive reopening the page.
 
-This list is the privacy boundary — it is deliberately narrow because it is visible to every mini app author.
-
-## Blocks: render and onAction
-
-A blocks mini app returns a component tree, which the site renders natively:
-
-```js
-export async function render(ctx, api) {
-  const count = (await api.kv.get("count")) ?? 0;
-  return { blocks: view(count), state: { count }, effects: [] };
+```javascript
+export function render(ctx) {
+  return view(ctx.state?.count ?? 0);
 }
 
-export async function onAction(ctx, api) {
-  if (ctx.action_id !== "bump") {
-    return { blocks: null, state: ctx.state, effects: [] };
-  }
-  const count = (ctx.state?.count ?? 0) + 1;
-  return {
-    blocks: view(count),
-    state: { count },
-    effects: [{ type: "kv.set", key: "count", value: count }],
-  };
+export function onAction(ctx) {
+  const count = ctx.state?.count ?? 0;
+  return view(ctx.action_id === "bump" ? count + 1 : count);
 }
 
 function view(count) {
   return {
-    type: "vstack", gap: "small", children: [
-      { type: "text", value: `Clicked ${count} times`, weight: "bold" },
-      { type: "button", label: "Click again", action: "bump", variant: "primary" },
-    ],
+    state: { count },
+    blocks: {
+      type: "vstack",
+      gap: "small",
+      children: [
+        { type: "text", value: String(count), weight: "bold" },
+        { type: "button", label: "+1", action: "bump", variant: "primary" }
+      ]
+    }
   };
 }
 ```
 
-## Webview: webview and onMessage
+## Web interface
 
-A webview mini app draws its own UI (HTML + CSS + JS) and gets a real client-side loop:
+After staff grant `webview`, the `webview` handler can return `html`, `css`, and `js`. The page runs in an isolated iframe. Call `window.community.call(method, params)` to invoke `onMessage` and receive its `result`.
 
-```js
-export async function webview(ctx, api) {
-  return { html: "...", css: "...", js: "..." };
+```javascript
+export function webview() {
+  return {
+    html: '<button id="ping">Send ping</button><output id="reply"></output>',
+    js: `
+      document.querySelector("#ping").addEventListener("click", async () => {
+        const reply = document.querySelector("#reply");
+        try {
+          const result = await window.community.call("ping");
+          reply.textContent = result.reply;
+        } catch (error) {
+          reply.textContent = error.message;
+        }
+      });
+    `
+  };
 }
 
-export async function onMessage(ctx, api) {
-  // The page reaches this via window.community.call(method, params)
-  if (ctx.method !== "submit") {
-    return { blocks: null, state: null, effects: [] };
-  }
-  // Validate, compute the score, write to the shared region
+export function onMessage(ctx) {
+  return { result: ctx.method === "ping" ? { reply: "pong" } : null };
 }
 ```
 
-### Making scores trustworthy: seed replay
-
-Scores from the page are untrusted. To make the leaderboard, the server must be able to **verify** them: the server issues a seed, the page sends back the sequence of moves, and `onMessage` replays them with the same simulation logic to compute the real score. A cheater who wants on the board has to actually play the game well — that's how the site's snake mini app works: its scores are computed by the server replaying the moves.
-
-<Warning>
-The JS in the page is injected as a **source string**, not a closure. Any module-level constants it references must be included in the injected preamble, or you'll get `X is not defined` at runtime.
-</Warning>
+Compute leaderboard scores server-side. For example, issue a random seed, accept the player's actions in a later message, and replay them against the same rules.
 
 ## Background handlers
 
-| Handler | When it fires |
-|---|---|
-| `onTrigger(ctx, api)` | Site events declared in `triggers` |
-| `onSchedule(ctx, api)` | Scheduled tasks registered via `schedule.add` |
-| `onFetch(ctx, api)` | An `http.fetch` the app declared has come back |
-| `onInstall(ctx, api)` | The app is put to work, once per install |
+| Export | When NodeLoc calls it |
+| --- | --- |
+| `onInstall` | After installing a bot, for initial setup or job registration |
+| `onTrigger` | When an event listed in the manifest occurs |
+| `onSchedule` | When a job is due, with `ctx.job_key` and `ctx.payload` |
+| `onFetch` | When an external request finishes, with `ctx.request_id`, `ctx.ok`, `ctx.status`, `ctx.headers`, `ctx.body`, and `ctx.error` |
 
-All four run as the mini app's own bot account and **cannot read any member's private data**. Their reads and writes address the app's shared region, so `api.kv.get` in a background run reads back what a background run stored.
-
-A background `ctx` looks like this:
-
-```json
-{
-  "background": true, "install_id": 12, "config": {},
-  "event": "post_created",
-  "data": { "topic_id": 481, "post_id": 1902, "user_id": 7, "author_id": 7 },
-  "job_key": "daily", "payload": {},
-  "request_id": "weather", "ok": true, "status": 200, "body": "..."
-}
-```
-
-An app with no interface, built entirely around these, is a **service** app — see [Bots](/en/miniprogram/bots).
+Background handlers run under the app's own account. See [Bots](/en/miniprogram/bots).
 
 ## Permissions and data
 
-Reads (via `api`, all require `await`; data is prefetched by the platform before the call, so the sandbox never actually queries the database):
+| Read or effect | Scope | Data |
+| --- | --- | --- |
+| `api.kv.get(key)`, `api.kv.list()`, `kv.set`, `kv.delete` | `kv` | In interactive calls, the current member's store in this installation. In background calls, the shared store for the installation. |
+| `api.kv.listPublic()`, `kv.shared.set`, `kv.shared.delete` | `kv.shared` | Shared data for this installation |
+| `api.kv.app.get(key)`, `kv.app.set`, `kv.app.delete` | `kv.app` | Shared across installations of this app. Reads prefetch only `user:<id>` keys for members involved in the call. |
+| `api.post.get(id)`, `api.topic.get(id)`, `api.post.recentByUser(id)` | `post.read` | Content NodeLoc prefetched for this call. IDs outside that set return empty results. |
+| `api.points.balance()`, `points.award` | `points` | Read the balance and award Energy |
+| `api.points.spends()`, `points.spend` | `points.spend` | Recent payments for this installation and requests to charge Energy |
+| `post.create`, `post.reply` | `post.write` | Post or reply under the bot's account |
 
-| Call | Contents | Required scope |
-|---|---|---|
-| `api.kv.get(key)` / `api.kv.list()` | The current member's data under this installation | `kv` |
-| `api.kv.listPublic()` | Shared region (this install) | `kv.shared` |
-| `api.kv.app.get(key)` | What the whole app knows, across every install | `kv.app` |
-| `api.points.balance()` | Points balance | `points` |
-| `api.points.spends()` | This member's purchases from this installation (last 10) | `points.spend` |
-| `api.post.get(id)` / `api.topic.get(id)` | The post and topic this invocation is about | `post.read` |
-| `api.post.recentByUser(id)` | That person's recent posts, within the app's reach | `post.read` |
+Declare writes as objects, for example `{ type: "kv.set", key: "count", value: 1 }`. Staff grant `webview` and the `moderate.post`, `moderate.topic`, and `moderate.user` scopes. Use [`http.fetch`](/en/miniprogram/bots#external-requests) to reach an external server.
 
-Writes (return `effects`; each is validated and committed in a single transaction):
+### Energy transactions
 
-| Effect | Required scope |
-|---|---|
-| `kv.set` / `kv.delete` | `kv` |
-| `kv.shared.set` / `kv.shared.delete` | `kv.shared` |
-| `ui.toast` / `ui.navigate` | `ui` |
-| `points.award` | `points` |
-| `points.spend` | `points.spend` (privileged) |
-| `rt.publish` | `realtime` |
-| `schedule.add` / `schedule.cancel` | `schedule` |
-| `kv.app.set` / `kv.app.delete` | `kv.app` |
-| `notify.user` | `notify` |
-| `http.fetch` | `http` |
-| `post.create` / `post.reply` | `post.write` |
-| `flag.create` | `flag.create` |
-| `post.delete` / `post.recover` | `moderate.post` |
-| `topic.close` / `topic.tag` | `moderate.topic` |
-| `post.pin` / `post.unpin` | `moderate.topic` |
-| `post.lock` / `post.unlock` | `moderate.topic` |
+`points.award` usually transfers Energy from the installer. An interactive call awards the current member. A background call must set `user_id` to the actor who triggered the event. Staff can designate an installation as platform-funded.
 
-Four things to remember:
-
-- **Only handlers can write to the shared region.** A member's `kv.set` always lands in their own namespace, which is what makes leaderboards trustworthy.
-- **Broadcasts are just signals.** A client that receives `rt.publish` re-runs a permission-checked render; the broadcast payload itself is never treated as state.
-- **`api.post.get` answers only for the post this invocation is about**, and `null` for any other id. Prefetching is what stops an app installed in one corner reading across the site.
-- **`kv.app` cannot be enumerated.** It answers only for the people this invocation is about, because on a real site the area is a lookup table with tens of thousands of rows — handing it over whole would put that list in memory on every post anybody writes.
-
-<Note>
-`context` is granted implicitly — no need to request it. `post.write`, `moderate.post`, `moderate.topic`, `webview` and `points.spend` are **privileged**: only an admin grants them (`points.spend` also has a site setting that has to be on). The rules for posting and acting on content are in [Bots](/en/miniprogram/bots).
-</Note>
-
-## Points: an account between the installer and the member, not money the platform hands out
-
-`points.award` is not minted from nothing. It's a transfer: points come out of the balance of **whoever installed the app** and go to the member. If the installer's balance can't cover the batch, the whole thing is refused (`E_POINTS_FUNDS`); if the site has no points system, refused the same way (`E_POINTS_UNAVAILABLE`). The one exception is an install an admin has explicitly marked "platform-funded" — only there does the site mint the points outright. Whoever is paying, the same three ceilings still apply: per-award, per-app-per-day, per-member-per-day.
-
-In a call a member triggered, that member is who gets paid. A background run (`onTrigger` and friends) acts as the bot, so the effect names the recipient with `user_id` — and it may only be **the person the event is about**, `ctx.data.user_id`, such as the inviter in `member_invited`; anyone else is refused (`E_POINTS_DENIED`). That is the whole recipe for "X points per person brought in": a bot installed on the node listens for `member_invited` and sends `points.award` to `data.inviter_id`, funded by the node owner who installed it.
-
-The other direction exists too: **selling something**. `points.spend` (a privileged scope, granted separately at review) doesn't charge anyone — it asks:
-
-```js
-{ type: "points.spend", request_id: "skin-gold", amount: 30, label: "Golden skin" }
-```
-
-All it does is make **the site itself** — not your UI — open a confirmation naming the amount, what it's for, and who gets paid. Only when the member taps "Pay" there do any points move, from their balance to the installer's (or straight to nothing, on a platform-funded install). Your `onSpend(ctx, api)` is then called, with `ctx.spend` carrying `{ request_id, amount, status: "paid" }` — that's where you deliver the goods (a `kv.set`, say). If the member taps "No thanks" or lets it expire (5 minutes), nothing happens.
-
-<Warning>
-**You cannot draw this confirmation or click through it.** Whatever your buttons say, what the member actually confirms comes from the site's own record, not your interface. One invocation can only ask one question at a time — a new ask replaces an unanswered one — and both a per-purchase and a per-member-per-day spending cap apply.
-</Warning>
-
-A crashed `onSpend` doesn't undo the payment — reconcile with `api.points.spends()` and deliver anything paid for but never granted; make delivery logic idempotent on `request_id`, since a retry must not deliver twice. A webview app hears the same outcome through `community.onSpend = fn`.
-
-Once an admin marks an install "platform-funded" from the app's admin page, that install's `points.award` is minted by the site and its `points.spend` simply retires the points — neither passes through anyone's balance. This is mainly for official, site-run mini apps that shouldn't be charging whoever installed them.
-
-## Saying it in the reader's language
-
-`ctx.locale` is the forum's own language. `post.locale`, on a post you read, is that member's. Which to use follows from who reads what you write:
-
-| What | Whose language |
-|---|---|
-| A post everybody in the topic reads | `ctx.locale` |
-| A reply to one person — a greeting, a reminder | `post.locale`, then `ctx.locale` |
-| A flag | `ctx.locale` — moderators read it |
-| A prompt sent to a model | neither; keep it in one language |
-
-Fallback runs exact, then the same language written for anywhere else, then English. An app that wrote `zh_CN` should not leave a `zh_TW` reader with English — Simplified is much closer to what they read than that.
+`points.spend` takes a `request_id`, a positive integer `amount`, and a purpose `label`. The site shows the amount and recipient. Only confirmation charges the member. NodeLoc then invokes `onSpend(ctx, api)` with `ctx.spend`, and a webview can receive the status through `window.community.onSpend`. Confirmation expires after five minutes. Make fulfillment idempotent using `request_id` and reconcile with `api.points.spends()`. A handler failure leaves a confirmed payment intact.

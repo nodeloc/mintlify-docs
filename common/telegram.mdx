@@ -1,34 +1,35 @@
 ---
 title: "Telegram 通知"
-description: "绑定 Telegram，即时接收论坛通知"
+description: "绑定 Telegram 接收 NodeLoc 通知，设置通知类型并排查发送问题"
 ---
 
-通过 Telegram 关联，您可以在 Nodeloc 论坛接收即时通知，方便及时了解社区动态。
+NodeLoc 可以通过 Telegram 发送你选定的通知。打开 [设置 → 通知](https://www.nodeloc.com/settings#notify)，在 **Telegram** 渠道卡片中查看绑定状态。
 
-## 绑定步骤
+<Frame caption="通知设置中的 Telegram 渠道">
+  <img src="/images/screenshots/telegram-setting.png" alt="NodeLoc 通知设置中的 Telegram 渠道与绑定控件" />
+</Frame>
+
+## 绑定 Telegram
 
 <Steps>
-  <Step title="获取 Chat ID">
-    打开 Telegram，联系机器人 [@nler_bot](https://t.me/nler_bot)，机器人会自动返回一个您的**唯一 Chat ID**。
+  <Step title="打开 Telegram 绑定">
+    点击 **绑定 Telegram**。首次关联时，Telegram 会要求你登录并授权机器人发送消息。已有 Telegram 关联的账号会直接尝试发送测试消息。
   </Step>
-  <Step title="填写 Chat ID">
-    登录 Nodeloc 论坛，进入 [偏好设置 → 个人资料](https://www.nodeloc.com/my/preferences/profile)，找到"Telegram 通知"，将机器人返回的 ID 填入并保存。
-  </Step>
-  <Step title="开始接收通知">
-    保存成功后，论坛的私信、回复、点赞等通知会同步推送到您的 Telegram。
+  <Step title="检查测试通知">
+    返回 NodeLoc 后，系统会尝试发一条测试通知。看到测试消息后，可以在通知设置中选择要推送到 Telegram 的事件。
   </Step>
 </Steps>
 
-<Frame>
-  <img src="/images/screenshots/telegram-setting.png" alt="偏好设置中的 Telegram 通知字段" />
-</Frame>
+如果提示无法送达，点击 **打开 Telegram**，在机器人会话中点击 **开始**。如果曾屏蔽机器人，先解除屏蔽。回到 NodeLoc 点击 **我已发送**，再查看测试结果。绑定后也可以用 **发送测试** 检查是否可送达。
 
-## 注意事项
+## 管理推送
 
-- 留空该字段即可**禁用** Telegram 通知。
-- 如果未收到通知，请检查 ID 是否填写正确，或重新从机器人获取后再次保存。
-- 确保您已开启 Telegram 的消息通知权限，且没有屏蔽 @nler_bot。
+- 在通知事件列表中选择哪些事件发往 Telegram，例如回复、提及或私信。站内通知可以单独配置。
+- 在 Telegram 渠道中设置是否在通知里显示正文预览。免打扰时段也适用于普通 Telegram 通知。
+- 想暂时停用时，关闭 Telegram 渠道。选择 **解除绑定** 可以断开通知渠道。Telegram 登录关联可另外在 [设置 → 账号](https://www.nodeloc.com/settings#account) 的 **第三方登录** 中管理。
 
-<Tip>
-  Telegram 通知是论坛站内通知的补充，重要的账号安全通知仍会以邮件形式发送。
-</Tip>
+Telegram 渠道显示 **未开放** 时，站点尚未配置通知机器人。
+
+## 在 Telegram 中回复
+
+如果机器人提示可以回复，长按或右键那条通知并选择 **回复**，输入文字即可回帖或回私信。仅支持回复 30 天内可回复的单条通知，发帖和私信仍使用你的 NodeLoc 账号权限。

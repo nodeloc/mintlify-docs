@@ -1,195 +1,103 @@
 ---
-title: "机器人（service）"
-description: "没有界面的小程序：装到节点里辅助管理、订阅站点事件、以自己的账号发言、访问外部服务"
+title: "机器人"
+description: "订阅节点事件、安装机器人并运行后台任务"
 ---
 
-`surface: "service"` 的小程序没有界面。它不渲染任何东西，也没有可点的按钮——由站点事件或定时任务唤醒，以自己的账号说话。这是给欢迎新人、自动回答常见问题、定时开话题、协助审核这类事情用的。
-
-## 它装在哪
-
-普通小程序嵌进一个帖子。机器人装到一个**范围**上：
-
-| 装到 | 谁能装 | 它够得着哪里 |
-|---|---|---|
-| 一个节点 | 该节点的**节点主**，或该节点的版主 | 只有这个节点及其子分类 |
-| 全站 | 只有管理员 | 全站公开区域（私信永远够不着） |
-
-节点主在小程序详情页点「安装」，选自己的节点，填好它要的设置即可：
+机器人使用 `surface: "service"`，通过独立的应用账号响应事件或执行定时任务。在节点页打开**管理 → 机器人**，可以查看安装选项和已经运行的机器人。节点主、该节点的版主和站点管理员可管理机器人。
 
 <Frame>
-  <img src="/images/screenshots/miniprogram-install-node.png" alt="在应用详情页点安装：先选节点，再填应用声明的字段" />
+  <img src="/images/screenshots/miniprogram-node-apps.png" alt="节点管理中的机器人安装与运行记录" />
 </Frame>
 
-装好之后在 [/apps/nodes](https://www.nodeloc.com/apps/nodes) 管理：
+## 安装与权限
 
-<Frame>
-  <img src="/images/screenshots/miniprogram-node-apps.png" alt="单个节点的应用管理页：正在运行的应用、设置与停止按钮、启用新应用的下拉框" />
+### 安装到节点
+
+在 **可以装的** 列表查看应用说明和授权范围。填写该机器人要求的设置，再选择 **装到这个节点**。截图中的设置项由示例机器人提供。
+
+<Frame caption="可安装机器人的授权说明和设置项">
+  <img src="/images/screenshots/miniprogram-install-node.png" alt="可以装的机器人卡片，包含授权说明、设置项和装到这个节点按钮" />
 </Frame>
 
-## 权限就是那个节点版主的权限
+### 管理已安装的机器人
 
-装到节点里的机器人，它的账号会**加入该节点的版主组**。
+在 **已经装的** 列表修改参数后点击 **保存设置**。也可以查看 **运行记录** 或卸载。卸载会停止后台执行并移除机器人在该节点的版主身份，安装数据会保留。
 
-这一句就是全部的权限模型。之后由 Discourse 核心自己的分类级判断决定它能做什么——它在这个节点里的权限恰好等于这个节点版主的权限，在别的节点里什么都做不了。不是因为哪里写了一条检查，而是因为它不在别人的组里。
+<Frame caption="已安装机器人的设置和运行记录入口">
+  <img src="/images/screenshots/miniprogram-node-settings.png" alt="已安装的示例机器人卡片，包含保存设置、运行记录和卸载按钮" />
+</Frame>
 
-<Warning>
-**机器人永远动不了 staff，也动不了本节点的版主。** 这条由平台强制，不是小程序自己的选择，作者写不写都一样。它也因此不能对付自己或同节点的另一个机器人。
-</Warning>
+站点管理员可另行安排全站安装。全站安装以普通应用账号运行。节点安装以该节点的版主身份运行，操作仍受应用授权范围、站点开关和节点权限约束。
 
-## 被什么唤醒
+## 站点事件
 
-在 `app.json` 的 `triggers` 里声明：
+在 `app.json` 的 `triggers` 数组订阅事件。节点机器人接收其节点及子节点的事件，帖子内小程序接收所在主题的事件。全站机器人可接收全站事件。应用账号自己引起的事件不会再次唤醒应用。
 
-| 事件 | 什么时候 |
-|---|---|
-| `topic_created` | 有人开了新主题 |
-| `post_created` | 有人回帖 |
-| `post_edited` | 有人改了帖子 |
-| `post_liked` | 有人点赞 |
-| `user_created` | 新成员注册（只有装到全站的才收得到，因为它不属于任何主题） |
-| `post_flagged` | 有人举报了某个帖子 |
-| `member_invited` | 有人经成员的邀请链接加入了节点（装在节点或全站的才收得到，因为它不属于任何主题） |
+| 事件 | 触发时机 |
+| --- | --- |
+| `topic_created` | 成员创建主题，包含首帖 |
+| `post_created` | 成员回复主题 |
+| `post_edited`、`post_liked` | 成员编辑帖子或点赞 |
+| `post_flagged` | 成员举报帖子 |
+| `member_invited` | 受邀成员通过邀请加入节点 |
+| `user_created` | 新账号注册，由全站机器人接收 |
 
-<Warning>
-**主题的首帖只发 `topic_created`，不发 `post_created`。** 两者不会同时触发。想同时听开帖和回帖，两个都要订阅——只写 `post_created` 会安静地漏掉站上所有的开帖，而且没有任何报错。
-</Warning>
+`ctx.data` 只包含该事件适用的字段，例如 `user_id` 是发起者，帖子相关事件还会提供 `topic_id` 和 `post_id`。有 `post.read` 时可经 `api.post.get(id)`、`api.topic.get(id)` 读取本次调用涉及的内容。
 
-`post_flagged` 是协助审核的正规入口：判断「这东西值得看一眼」是成员做的，机器人是被请来帮忙处理，而不是自己四处巡逻。它的载荷区分**举报者**和**被举报者**。
+下例只在记录不到该成员的问候时回帖。将 `surface` 设为 `service`，`kind` 设为 `bot`，`placement` 设为 `many`。订阅 `topic_created` 并申请 `kv`、`post.read`、`post.write`。
 
-## 说话与处置
-
-| effect | 需要 scope | |
-|---|---|---|
-| `post.create` / `post.reply` | `post.write` | 特权，管理员单独授予 |
-| `notify.user` | `notify` | 只能通知唤醒这次运行的那个人 |
-| `flag.create` | `flag.create` | 打旗标，交给人判断 |
-| `post.delete` / `post.recover` | `moderate.post` | 特权 |
-| `topic.close` / `topic.tag` | `moderate.topic` | 特权 |
-| `post.pin` / `post.unpin` | `moderate.topic` | 特权，只能置顶自己发的帖子 |
-| `post.lock` / `post.unlock` | `moderate.topic` | 特权，关闭某一支的回复 |
-| `user.mute` / `user.ban` | `moderate.user` | 特权，限时，只在本节点内 |
-| `user.unmute` / `user.unban` | `moderate.user` | 特权，只能解除自己下的 |
-
-**优先用 `flag.create`。** 它只要普通权限，因为它的终点是人做决定；删帖要特权，因为它的终点是某人的帖子没了。会打旗标的机器人已经拿到了会删帖的机器人的大部分价值，而且失败方向是安全的。旗标进的是这个节点本来就有的审核队列。
-
-`post.delete` 不会删主题的首帖——那是从「帖子」这道门把别人整个主题端掉。
-
-## 限制成员
-
-`user.mute` 让成员在本节点不能发主题和回复，`user.ban` 在此之上把他移出节点的用户组。两个都需要 `moderate.user` 这个单独的特权 scope——对人动手和对帖子动手是两回事，管理员可以只给其中一个。
-
-```js
-{ type: "user.mute", user_id: 4021, days: 7, reason: "同一个链接刷了十几个帖子" }
-{ type: "user.ban", user_id: 4021, days: 28 }
-{ type: "user.unmute", user_id: 4021 }
-```
-
-**机器人下的限制一定会到期。** `days` 只能是 1、3、7、28 之一，没有「永久」这个选项：机器人出 bug 造成的误伤必须自己愈合，把人永远挡在门外是人做的决定、也由人来负责。被限制的成员会收到站内信，写明期限和理由。
-
-**谁动不了：** staff、节点主、节点的版主。最后一条包含机器人自己的账号，所以一个应用没法禁言另一个在同节点工作的应用，也没法禁言自己来逃避被关掉。
-
-`user.unmute` / `user.unban` 只能解除**这个应用自己下的**限制。版主亲手下的限制不是应用能撤的，否则它就成了绕过版主的一条路。所有限制都进账本，管理员一次性撤销应用时会被一并解除。
-
-置顶只对**机器人自己发的帖子**生效，而且只在它装的那个节点里。想说一句会一直留在回复上方的话——版规、长期公告——用 `post.reply` 的 `pin` 选项，而不是再声明一条 `post.pin`：
-
-```js
-{ type: "post.reply", topic_id: 481, raw: "本节点版规……", pin: true }
-```
-
-**为什么是选项而不是单独的 effect**：effects 是在任何一条执行之前一次性声明完的，所以一条 `post.pin` 根本写不出它要置顶的帖子 id——那个帖子要等同一批里的 `post.reply` 跑完才存在。「说这句话，并且让它留在顶部」本来也是一个意思。
-
-已经发出去的帖子仍然可以用 `post.pin` / `post.unpin` 按 id 处理。
-
-`post.reply` 还有两个同样只对**自己这条回复**生效的选项：`lock: true` 让这条回复下面不能再回复；`collapse: true` 让它在嵌套视图里默认收起成一行，读者点一下展开——适合放一条该在但不该挡路的话。三个选项都要 `moderate.topic`，都进账本，都随一次性撤销恢复。
-
-```js
-{ type: "post.reply", topic_id: 481, raw: "欢迎……", pin: true, lock: true, collapse: true }
-```
-
-`post.lock` 关闭某条回复及其下面所有回复的继续回复，主题的其余部分照常。和置顶正好相反，它**不限于机器人自己发的帖子**——让别人的争论停下来本来就是它的用途，所以它和删帖同属一类：不能动 staff，不能动本节点的其他版主，不能动主题首帖（那等于从「回复」这道门关掉整个主题）。
-
-锁定同样进账本，管理员一次性撤销时会被解开。
-
-<Note>
-一批 effects 要么全成，要么全不成。所以 `pin` 被拒（比如全站安装、没有可依托的节点）时，那条回复也不会发出去——不会留下一条本该置顶却躺在回复堆里的公告。
-</Note>
-
-所有动作都记账，管理员可以一次性撤销一个小程序做过的全部事情。发帖有每日上限，同一主题还有一条跨所有小程序合计的上限，两个机器人因此不可能互相把一个帖子刷满。
-
-## 读得到什么
-
-| 调用 | 内容 | 需要 scope |
-|---|---|---|
-| `api.post.get(id)` / `api.topic.get(id)` | 唤醒它的那个帖子和主题 | `post.read` |
-| `api.post.recentByUser(id)` | 那个人最近的帖子，限于机器人够得着的范围 | `post.read` |
-| `api.kv.app.get(key)` | 整个小程序的记忆，跨它运行的所有节点 | `kv.app` |
-
-这三个都**只对本次调用涉及的人**作答——谁动的手、谁写的帖、谁被举报。问一个陌生人返回 `null`，不是报错。
-
-`api.kv.app` 值得单独说：`kv.shared` 属于**单个安装**，这对排行榜是对的，对「已判定账号名单」则毫无用处——那份名单必须在它运行的每个节点里都是同一份。`kv.app` 就是这个。它**不能被枚举**，因为真实站点上这块区域是一张几万行的查找表，每有人发帖就整份交出去，等于把它塞进每一次调用的内存里。
-
-## 访问外部服务
-
-沙箱没有网络，将来也不会有。要访问外部服务，handler 返回一个 `http.fetch` effect——请求由**站点**代为发出，结果作为一次单独的 `onFetch` 调用送回来：
-
-```js
+```javascript
 export async function onTrigger(ctx, api) {
+  if (ctx.event !== "topic_created") return { effects: [] };
+
+  const post = await api.post.get(ctx.data.post_id);
+  if (!post) return { effects: [] };
+
+  const key = `welcomed:${post.user_id}`;
+  if (await api.kv.get(key)) return { effects: [] };
+
   return {
     effects: [
-      // 回复到哪里现在就写下来：收到答案的是另一次运行，它对这一次一无所知。
-      { type: "kv.set", key: "asked:weather", value: { topic_id: ctx.data.topic_id } },
-      {
-        type: "http.fetch",
-        request_id: "weather",
-        url: "https://api.example.com/now",
-        method: "GET",
-        headers: { authorization: `Bearer ${ctx.config.api_key}` },
-      },
-    ],
-  };
-}
-
-export async function onFetch(ctx, api) {
-  const asked = await api.kv.get(`asked:${ctx.request_id}`);
-  if (!ctx.ok || ctx.status !== 200) {
-    return { effects: [{ type: "kv.delete", key: `asked:${ctx.request_id}` }] };
-  }
-  // ctx.body 里是响应正文
-}
-```
-
-约束：
-
-- 只允许 **https**
-- 只允许审核给这个小程序**逐个批准过的精确主机名**（不能用通配符、协议、路径），在 `app.json` 的 `domains` 里申请
-- 目标地址在连接前会被核对，指向内网的主机名连不出去
-- 重定向不跟随——它指向的地址没经过审核
-- 响应有大小上限，请求有超时和每日次数上限
-
-<Note>
-API key 之类的凭据放在**安装的设置**里（由装它的人填），不要写进审核员会读到的代码里。见 [app.json 与 readme](/miniprogram/manifest#settings-安装时要问什么)。
-</Note>
-
-## 定时干活
-
-只靠定时任务干活的机器人**必须导出 `onInstall`**：`onSchedule` 只对已存在的任务触发，而任务只能由 effect 创建——不在 `onInstall` 里注册第一个 `schedule.add`，它就永远不会跑起来。
-
-```js
-export async function onInstall(ctx) {
-  return {
-    effects: [
-      { type: "schedule.add", job_key: "daily", in_seconds: 60, every_seconds: 86400 },
-    ],
+      { type: "kv.set", key, value: true },
+      { type: "post.reply", topic_id: ctx.data.topic_id, raw: `欢迎 @${post.username}，感谢你来开新主题！` }
+    ]
   };
 }
 ```
 
-重新安装和每次 playtest 推送都会再跑一遍 `onInstall`，所以里面的动作要幂等。`schedule.add` 按 `job_key` 覆盖，本身就是幂等的。
+## 外部服务
 
-## 开发
+申请 `http` 并在 `domains` 里声明要访问的精确主机名。平台只接受 HTTPS，请求进入后台队列。站点启用外部请求后，主机名还须获得应用授权或在站点允许列表中。用 `onFetch` 处理结果。`ctx.ok` 表示已收到 HTTP 响应，仍要检查 `ctx.status` 才能决定如何处理正文。
 
-```bash
-nodeloc-apps init my-bot --template bot
+## 定时任务
+
+用 `schedule.add` 声明任务。`job_key` 在安装内区分任务，`in_seconds` 指定第一次执行的延迟。`every_seconds` 可选，重复间隔至少 60 秒。用 `schedule.cancel` 和同一 `job_key` 取消任务。普通机器人安装因此可以在 `onInstall` 登记任务，再在 `onSchedule` 中执行。
+
+下例申请 `schedule`、`http` 和 `kv`，在 `domains` 中列出你自己的 API 主机名。将 `api.example.com` 替换成获得授权的主机。
+
+```javascript
+export function onInstall() {
+  return {
+    effects: [{ type: "schedule.add", job_key: "check", in_seconds: 60, every_seconds: 3600 }]
+  };
+}
+
+export function onSchedule(ctx) {
+  if (ctx.job_key !== "check") return { effects: [] };
+  return {
+    effects: [{
+      type: "http.fetch",
+      request_id: "status",
+      method: "GET",
+      url: "https://api.example.com/status"
+    }]
+  };
+}
+
+export function onFetch(ctx) {
+  if (ctx.request_id !== "status") return { effects: [] };
+  return { effects: [{ type: "kv.set", key: "health", value: { ok: ctx.ok, status: ctx.status } }] };
+}
 ```
 
-playtest 时，机器人**只会收到你自己的动作**——不然一份还没审过的代码就会看到全站每个人的帖子。`post.write` 在 playtest 里会被完整校验然后丢弃：能看到它想发什么，但发不出去。
+用 [CLI 试玩](/miniprogram/quickstart)检查代码和日志，再[发布到目录](/miniprogram/publishing)。

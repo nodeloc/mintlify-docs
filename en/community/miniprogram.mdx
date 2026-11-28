@@ -1,87 +1,34 @@
 ---
-title: "Mini Apps"
-description: "Mini games and tools that run inside posts: browse the directory, check permissions, and play instantly"
+title: "Apps and mini-apps"
+description: "Explore the NodeLoc app directory, use embedded apps, and manage Node bots"
 ---
 
-Mini apps are interactive applications that run inside NodeLoc topics — they can be mini games, small tools, or bot-assisted moderation tools. They're developed by community members, run in a server-side sandbox, can only use approved permissions, and **cannot access your account**.
-
-## Browsing the Mini App Directory
-
-The "Mini Apps" section of the sidebar lists your apps. Click "Browse more" (or visit [/apps](https://www.nodeloc.com/apps) directly) to see all published mini apps. Each card shows the author, description, install count, and placement type.
+Open the [app directory](https://www.nodeloc.com/en/apps) and filter by **Games**, **Mini-apps**, or **Bots**. Each card shows the author, a description, and the number of installs. To find playable games directly, open [Discover more games](https://www.nodeloc.com/en/games).
 
 <Frame>
-  <img src="/images/screenshots/en/miniprogram-directory.png" alt="Mini app directory page" />
+  <img src="/images/screenshots/en/miniprogram-directory.png" alt="App directory with filters for games, mini-apps, and bots" />
 </Frame>
 
-## Viewing Details and Permissions
+## Check the app and its permissions
 
-Click a card to open its detail page, where you can see the version, install count, interface type, placement type, and the **full permission list** — so you know exactly what it can do before opening it.
+Open an app's details to see its version, installs, and permissions. The list shows whether the app can read its host post, store data, use Energy, or request external websites. When an app asks to charge you Energy, NodeLoc shows a separate payment confirmation.
 
 <Frame>
-  <img src="/images/screenshots/en/miniprogram-detail.png" alt="Mini app detail page showing the permission list" />
+  <img src="/images/screenshots/en/miniprogram-detail.png" alt="App details with the description and permission list" />
 </Frame>
 
-## Using Mini Apps in Topics
+## Use an app in a post
 
-Mini apps run inside topics. Click "Open" on the detail page to jump to the topic where it lives and start playing right away:
+When listed on the details page, **Open app** takes you to its post or page. You can also open an app directly from a post that contains it. See that app's instructions for its leaderboard and scoring rules.
 
 <Frame>
-  <img src="/images/screenshots/en/miniprogram-topic.png" alt="Snake mini app running in a topic" />
+  <img src="/images/screenshots/en/miniprogram-topic.png" alt="Tic-Tac-Toe embedded in a NodeLoc post" />
 </Frame>
 
-- Game scores are verified server-side before entering the leaderboard — the numbers shown on the page don't count, so the rankings are authentic and trustworthy.
-- There's a normal discussion area right below the mini app, so you can reply and chat after playing.
+## Install a bot on a Node
 
-## Three Shapes
+Bots run without an embedded interface. A Node owner can go to **Node page → Manage → Bots**, pick an available bot, review its permissions, and enter the requested settings. After installing, you can change its settings, view run history, or uninstall it. Uninstalling stops the bot and keeps its stored data. A site administrator can install a site-wide bot.
 
-| Type | Description | Examples |
-| --- | --- | --- |
-| Native components | Rendered with the site's own components, matching the site's style | NodeLoc Carpool Assistant |
-| Self-drawn UI | The mini app draws its own interface, suited for games | Snake (贪吃蛇), 2048, Minesweeper |
+A bot can perform the actions covered by its grants. A Node bot runs with its own account in the Node where it is installed and remains subject to Node moderation rules.
 
-<Frame>
-  <img src="/images/screenshots/en/miniprogram-blocks.png" alt="Carpool Assistant mini app built with native components" />
-</Frame>
-| Bot | No interface; installed into a node to do a job | Greeting newcomers, answering FAQs, a daily thread |
-
-
-## Installing a Bot in Your Own Node
-
-A bot is not placed in a topic — it is installed against an area. **If you run a node, you can install one yourself**, without asking an admin.
-
-<Steps>
-  <Step title="Pick one">
-    Find the bot in the [mini app directory](https://www.nodeloc.com/apps) and open its page.
-  </Step>
-  <Step title="Press Install">
-    Choose which of your nodes it goes into.
-  </Step>
-  <Step title="Tell it what it needs">
-    Some bots need to be told something — a category, a greeting, an API key. The form explains each field.
-  </Step>
-  <Step title="Manage it afterwards">
-    [/apps/nodes](https://www.nodeloc.com/apps/nodes) lists your nodes and the bots running in each. Change the settings or stop one at any time. Stopping only makes it quiet — what it stored stays where it is.
-  </Step>
-</Steps>
-
-<Frame>
-  <img src="/images/screenshots/miniprogram-nodes.png" alt="The nodes you run, with how many apps are at work in each" />
-</Frame>
-
-What it can do in your node is **exactly what your node's moderators can do**, and no more. In somebody else's node it can do nothing at all. It can never act on staff or on your node's moderators — that is enforced by the platform, not chosen by the bot.
-
-<Note>
-A bot speaks under an account of its own, named starting with `app_` and carrying the "App accounts" group flair, so it reads as software rather than a person.
-</Note>
-
-## Adding a Mini App to Your Own Topic
-
-Mini apps whose placement type is "can be added to any topic" can be embedded in your own topics: paste the topic link on the detail page and click "Add to Topic".
-
-<Frame>
-  <img src="/images/screenshots/en/miniprogram-add-to-topic.png" alt="Adding a mini app to your own topic" />
-</Frame>
-
-<Tip>
-  Want to build your own mini app? Mini apps are currently in beta, and development access is granted by user group — contact an admin to get it enabled. Once you have access, see the [mini app development docs](/en/miniprogram/introduction).
-</Tip>
+To build an app, see the [developer overview](/en/miniprogram/introduction) and [quickstart](/en/miniprogram/quickstart).

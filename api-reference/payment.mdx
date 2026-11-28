@@ -1,618 +1,147 @@
 ---
-title: "Payment 支付集成"
-description: "完整的支付集成文档，助您快速接入 NodeLoc 支付系统"
+title: "能量星球支付集成"
+description: "用 NodeLoc 能量收款，查询、退款或通过易支付兼容接口接入"
 ---
 
-## 快速开始
+NodeLoc 可为第三方网站提供以能量结算的收银台。新集成可以使用原生接口。已有易支付软件的集成可以使用兼容接口。下面的机器接口使用公开站点地址，无需界面语言前缀。
 
-### 对接流程
+## 创建收款应用
 
-1. **创建支付应用** → 获取 Payment ID 和 Secret Key
-2. **用户下单** → 调用发起支付接口
-3. **跳转支付** → 用户在 NodeLoc 登录并支付
-4. **接收回调** → 浏览器跳转到你的回调地址
-5. **查询状态**（可选）→ 主动查询支付结果
-6. **转账给其他用户**（可选）→ 调用转账接口将申请人的积分转给指定用户
+在[能量星球](https://www.nodeloc.com/pay/apps)点**新建应用**。填写收银页显示的名称和回调地址，可附网站地址及简介。配置权限与应用状态决定能否创建及收款。等应用获批，再在详情中选择所用协议：
 
----
+- **原生**：使用以 `pay_` 开头的应用编号和原生接口令牌。令牌生成时显示一次，换发后旧令牌立即失效。
+- **易支付**：使用商户号、易支付地址和对应签名密钥。汇率决定一个币种单位折成多少能量。应用的**编辑**页面可查看和更新币种、汇率。
 
-## 创建支付应用
+<Frame>
+  <img src="/images/screenshots/payment-apps.png" alt="新建能量收款应用的空白表单" />
+</Frame>
 
-### 访问管理页面
+## 原生接口
 
-```text
-https://www.nodeloc.com/payment/applications
-```
+接口接收 JSON 或表单。路径里的 `{id}` 是应用编号，如 `pay_example`。为避免字符串表示不同，签名和发送时对数字字段使用同样的十进制字符串。
 
-<Note>
-  创建支付应用需要白银会员 (TL1) 及以上，新应用需管理员审批后方可使用。
-</Note>
-
-### 填写应用信息
-
-| 字段 | 说明 | 示例 |
+| 请求 | 参与签名的字段 | 结果 |
 | --- | --- | --- |
-| **应用名称** | 你的网站/商店名称 | "我的在线商店" |
-| **网站地址** | 你的网站主页 | `https://example.com` |
-| **回调地址** | 接收支付通知的URL | `https://example.com/payment/callback` |
-| **描述** | 应用说明（可选） | "在线商店支付集成" |
+| `POST /payment/pay/{id}/process` | `amount`、`description`、`order_id` | 金额为正整数能量。后两项可留空。返回 `payment_url`、`transaction_id`、`status`、`amount`。 |
+| `POST /payment/query/{id}` | `transaction_id` | 查询付款状态、金额、费用、净入账、时间戳和 `expired`。 |
+| `POST /payment/refund/{id}` | `amount`、`transaction_id` | 只支持全额退款，且须为已付款订单。成功返回 `success: true` 和 `status: "refunded"`。 |
+| `POST /payment/transfer/{id}` | `amount`、`order_id`、`to_user_id`、`to_username` | 从应用主余额向指定用户转能量。返回转账编号、金额、费用和总扣额。 |
 
-### 保存密钥
+### 签名、下单和查询
 
-创建成功后会显示：
+将规定字段按键名升序拼成 `key=value`，用 `&` 连接。保留值为空的字段，签名前不做 URL 编码。先把应用令牌做 SHA-256，得到小写十六进制文本，以这段文本作为 HMAC-SHA256 的密钥。将 HMAC 的小写十六进制写入 `signature`，该字段本身不参与计算。
 
-- **Payment ID**: `pay_xxxxxxxxxxxxxxxxxx`
-- **Secret Key**: `xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
+```javascript
+import { createHash, createHmac } from "node:crypto";
 
-<Warning>
-  Secret Key 只显示一次，请立即保存！
-</Warning>
+const base = process.env.NODELOC_ORIGIN ?? "https://www.nodeloc.com";
+const appId = process.env.NODELOC_PAYMENT_ID;
+const token = process.env.NODELOC_PAYMENT_TOKEN;
 
----
+export function nativeSignature(fields) {
+  const key = createHash("sha256").update(token, "utf8").digest("hex");
+  const payload = Object.keys(fields).sort()
+    .map(k => `${k}=${fields[k]}`).join("&");
+  return createHmac("sha256", key).update(payload, "utf8").digest("hex");
+}
 
-## 发起支付
+async function nativePost(path, fields) {
+  const body = { ...fields, signature: nativeSignature(fields) };
+  const response = await fetch(new URL(path, base), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error(`Payment API HTTP ${response.status}`);
+  return response.json();
+}
 
-### API 接口
+export function createOrder(orderId, energy, description = "") {
+  return nativePost(`/payment/pay/${encodeURIComponent(appId)}/process`, {
+    amount: String(energy), description, order_id: orderId,
+  });
+}
 
-```text
-POST https://www.nodeloc.com/payment/pay/:payment_id/process
+export function queryOrder(transactionId) {
+  return nativePost(`/payment/query/${encodeURIComponent(appId)}`, {
+    transaction_id: transactionId,
+  });
+}
 ```
 
-### 请求参数
-
-| 参数 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `amount` | Integer | 是 | 支付金额（积分） |
-| `description` | String | 是 | 交易描述 |
-| `order_id` | String | 是 | 你的订单号（唯一标识） |
-| `signature` | String | 是 | HMAC-SHA256 签名 |
-
-### 签名算法
-
-1. **准备参数**: `amount`, `description`, `order_id`
-2. **按键名排序**: 字母顺序排列参数
-3. **拼接字符串**: 格式 `key1=value1&key2=value2&key3=value3`
-4. **计算密钥**: `token_hash = SHA256(your_token)`  // 你的 token 是 tk\_xxx 格式
-5. **生成签名**: `signature = HMAC-SHA256(token_hash, param_string)`
-
-**重要**:
-
-- `your_token` 是申请时获得的 token（格式：`tk_xxx...`）
-- `token_hash` 是 token 的 SHA256 哈希（64位十六进制字符串）
-- **不要直接用 token 作为 HMAC 密钥！**
-
-**签名参数示例**：
-
-```text
-amount=100&description=购买VIP会员&order_id=order_20251008_001
-```
-
-### 响应数据
-
-成功时返回：
+下单成功返回：
 
 ```json
 {
-  "payment_url": "https://www.nodeloc.com/payment/pay/txn_xxx",
-  "transaction_id": "txn_xxx",
+  "payment_url": "https://www.nodeloc.com/payment/pay/txn_example",
+  "transaction_id": "txn_example",
   "status": "pending",
-  "amount": 100
+  "amount": 30
 }
 ```
 
-### 跳转支付
+保存 `transaction_id`，用 `payment_url` 将付款人带到 NodeLoc 收银页。订单通常在创建后 30 分钟过期。用同一个商户 `order_id` 重试未过期的待付款订单会返回原订单，已付款的订单返回 HTTP 409。建议为每笔业务提供独立的订单号。
 
-将用户重定向到响应中的 `payment_url`，用户会：
+### 付款结果、退款和转账
 
-1. 自动跳转到登录页（如未登录）
-2. 登录后返回支付页面
-3. 确认订单并完成支付
-4. 支付成功后跳转到你的回调地址
+原生接口付款成功后，由**浏览器**带签名参数返回应用回调地址。可用于显示结果，包括 `transaction_id`、`external_reference`、`amount`、`platform_fee`、`merchant_points`、`status`、`paid_at` 和 `signature`。验签时使用前七个字段并保留空值。用户可能关闭页面，应从服务端调用查询接口，确认 `status` 为 `completed`，并比对订单号和金额，再幂等发货。已全额退款的订单状态为 `refunded`。
 
----
+退款金额须与原订单金额一致。付款人原路收到全部能量，应用主退回原实收能量，平台退回其手续费。重复退款不会重复入账。
 
-## 处理回调
+转账的用户 ID 和用户名都要填写且对应同一账号，不能向应用主自己转账。限额和手续费按应用主的站内转账规则，手续费在金额外另扣。用相同 `order_id` 和相同收款信息重试已成功的转账，不会重复扣款。
 
-### 回调方式
+## 易支付兼容接口
 
-<Warning>
-  **重要**：这是浏览器 GET 跳转，不是服务器 POST 请求！
-</Warning>
+易支付下单的 `money` 是应用所设币种的金额，按应用汇率换算为能量。下单传 `pid`、`out_trade_no`、`money`、`notify_url`，通常还传商品名 `name` 和浏览器返回地址 `return_url`。可传 `type` 和业务透传字段 `param`。使用可公开访问的 HTTPS 通知地址。
 
-支付成功后，用户浏览器会跳转到你设置的回调地址，所有参数以查询字符串形式传递。
-
-### 回调参数（URL 查询参数）
-
-| 参数 | 类型 | 说明 |
-| --- | --- | --- |
-| `transaction_id` | String | 交易ID |
-| `external_reference` | String | 你的订单号（即 order\_id） |
-| `amount` | Integer | 支付金额（积分） |
-| `platform_fee` | Integer | 平台手续费（积分） |
-| `merchant_points` | Integer | 商家实际收到的积分 |
-| `status` | String | 交易状态（`completed`） |
-| `paid_at` | DateTime | 支付时间（ISO 8601） |
-| `signature` | String | 回调签名（用于验证） |
-
-### 回调 URL 示例
-
-```text
-https://example.com/payment/callback?
-  transaction_id=txn_xxx&
-  external_reference=order_123&
-  amount=100&
-  platform_fee=5&
-  merchant_points=95&
-  status=completed&
-  paid_at=2025-10-08T12:00:00Z&
-  signature=abc123...
-```
-
-### 验证签名
-
-<Warning>
-  **必须验证签名**，防止伪造请求！
-</Warning>
-
-验证步骤：
-
-1. **提取签名参数**: 从 URL 中获取 `signature`
-2. **提取其他参数**: 所有参数除了 `signature` 本身
-3. **按键名排序**: 字母顺序排列
-4. **拼接字符串**: 格式 `key1=value1&key2=value2...`
-5. **计算签名**: `HMAC-SHA256(token_hash, param_string)`，`token_hash = SHA256(your_token)`，与发起支付相同
-6. **比对签名**: 计算出的签名与接收到的签名必须完全一致
-
-**签名参数示例**：
-
-```text
-amount=100&external_reference=order_123&merchant_points=95&paid_at=2025-10-08T12:00:00Z&platform_fee=5&status=completed&transaction_id=txn_xxx
-```
-
-### 处理订单
-
-验证签名通过后：
-
-- ✅ **检查幂等性**: 确保订单未被重复处理
-- ✅ **验证金额**: 确认 `amount` 与订单金额一致
-- ✅ **更新订单状态**: 标记为已支付
-- ✅ **执行业务逻辑**: 发货、开通服务等
-- ✅ **显示确认页面**: 向用户展示支付成功信息
-
----
-
-## 查询状态
-
-如果回调失败或需要主动确认支付状态，可以使用查询接口。
-
-### API 接口
-
-```text
-POST https://www.nodeloc.com/payment/query/:payment_id
-```
-
-### 请求参数
-
-| 参数 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `transaction_id` | String | 是 | 交易ID |
-| `signature` | String | 是 | HMAC-SHA256 签名 |
-
-### 签名算法
-
-与发起支付相同：
-
-1. 参数：`transaction_id`
-2. 拼接：`transaction_id=txn_xxx`
-3. 签名：`HMAC-SHA256(token_hash, param_string)`，`token_hash = SHA256(your_token)`
-
-### 响应数据
-
-```json
-{
-  "transaction_id": "txn_xxx",
-  "status": "completed",
-  "amount": 100,
-  "platform_fee": 5,
-  "merchant_points": 95,
-  "description": "购买VIP会员",
-  "external_reference": "order_123",
-  "created_at": "2025-10-08T12:00:00Z",
-  "updated_at": "2025-10-08T12:05:00Z",
-  "paid_at": "2025-10-08T12:05:00Z",
-  "expires_at": "2025-10-08T12:30:00Z",
-  "expired": false,
-  "error_message": null
-}
-```
-
-### 交易状态
-
-| 状态 | 说明 |
+| 请求 | 说明 |
 | --- | --- |
-| `pending` | 等待用户支付 |
-| `processing` | 支付处理中 |
-| `completed` | 支付成功 |
-| `failed` | 支付失败 |
-| `cancelled` | 已取消 |
-| `refunded` | 已退款 |
+| `GET /payment/api/pay/submit`、`POST /payment/api/pay/submit` | 浏览器下单，跳到收银页。 |
+| `POST /payment/api/pay/create` | 服务器下单。成功 `code: 0`，`pay_info` 为收银页地址。 |
+| `POST /payment/api/pay/query` | 用 `trade_no` 或 `out_trade_no` 查询。状态 `1` 已付、`2` 已退款、`0` 为其他状态。 |
+| `POST /payment/api/pay/refund` | 传订单号和原 `money`，全额退款。 |
+| `POST /payment/api/pay/close` | 用订单号关闭待付款的订单。 |
+| `POST /payment/api/merchant/info` | 查询商户信息。 |
+| `GET /payment/api/submit.php`、`POST /payment/api/submit.php` | 旧版插件的浏览器入口。 |
+| `POST /payment/api/mapi.php` | 旧版接口下单。成功 `code: 1`，收银地址在 `payurl`。 |
+| `GET /payment/api/api.php`、`POST /payment/api/api.php` | 旧版商户查询、订单查询、列表与退款。按插件需要配置。 |
 
-### 建议使用场景
+### RSA（V2）和 MD5（旧版）
 
-- 定时任务检查待支付订单状态
-- 用户主动查询订单状态
-- 回调失败后的补救措施
+RSA 请求用已登记公钥所对应的商户私钥签名。应用所有者可通过已登录的管理接口 `POST /api/v1/pay/apps/{id}/keypair` 生成密钥对，路径用数值应用 ID，私钥只返回一次。应答和通知用平台公钥验证。请求带 Unix 秒级 `timestamp` 和 `sign_type=RSA`。统一排序参数，去掉空值、`sign` 和 `sign_type`，原样拼接后用 SHA256withRSA（PKCS#1 v1.5）签名，结果为 Base64。
 
----
+```javascript
+import { sign, verify } from "node:crypto";
 
-## 退款
+function epayContent(fields) {
+  return Object.keys(fields).sort()
+    .filter(k => k !== "sign" && k !== "sign_type" &&
+      fields[k] != null && !/^[\p{White_Space}]*$/u.test(String(fields[k])))
+    .map(k => `${k}=${fields[k]}`).join("&");
+}
 
-把一笔已支付的订单**全额**退回给付款用户：付款用户拿回支付的全部能量，商户应用申请人退回当时实际到账的能量（`merchant_points`），平台手续费不向商户收取。
+export function signEpay(fields, merchantPrivateKey) {
+  const params = {
+    ...fields,
+    timestamp: String(Math.floor(Date.now() / 1000)),
+    sign_type: "RSA",
+  };
+  const signature = sign("RSA-SHA256", Buffer.from(epayContent(params)),
+    merchantPrivateKey).toString("base64");
+  return { ...params, sign: signature };
+}
 
-### API 接口
-
-```text
-POST https://www.nodeloc.com/payment/refund/:payment_id
-```
-
-### 请求参数
-
-| 参数 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `transaction_id` | String | 是 | 要退款的交易ID |
-| `amount` | Integer | 是 | 退款能量，必须等于订单金额（只支持全额退款） |
-| `signature` | String | 是 | HMAC-SHA256 签名 |
-
-### 签名算法
-
-1. 参数：`amount`, `transaction_id`
-2. 拼接：`amount=100&transaction_id=txn_xxx`
-3. 签名：`HMAC-SHA256(token_hash, param_string)`，`token_hash = SHA256(your_token)`
-
-### 响应数据
-
-成功时（`200 OK`）：
-
-```json
-{
-  "success": true,
-  "transaction_id": "txn_xxx",
-  "external_reference": "order_123",
-  "status": "refunded",
-  "amount": 100,
-  "merchant_points": 95
+export function verifyEpay(fields, platformPublicKey) {
+  if (fields.sign_type !== "RSA" || typeof fields.sign !== "string") {
+    return false;
+  }
+  return verify("RSA-SHA256", Buffer.from(epayContent(fields)),
+    platformPublicKey, Buffer.from(fields.sign, "base64"));
 }
 ```
 
-失败时（`400` / `401`）：
+旧版 MD5 用同样的参数串，在末尾直接拼商户密钥，计算小写十六进制 MD5，发送 `sign_type=MD5`。不要把密钥发给浏览器。V2 成功应答使用 `code: 0`，旧版 `mapi.php` 成功为 `code: 1`。按所用接口判断业务结果。
 
-```json
-{
-  "success": false,
-  "error": "Transaction is not paid"
-}
-```
+### 异步通知
 
-- 对已退款的订单重复调用会直接返回成功，不会重复退款，可以放心重试。
-- `Only full refunds are supported`：`amount` 与订单金额不一致。
-- `Transaction is not paid`：订单还没有支付成功。
-- 申请人账户能量不足以退回 `merchant_points` 时退款失败，订单状态不变。
-
----
-
-## 用户转账
-
-将**当前支付应用申请人**的积分转账给指定的 NodeLoc 用户。常用于外部网站发放奖励、抽奖派发、佣金结算等场景。
-
-<Warning>
-  **转出方固定为申请该 Payment 应用的用户**，无法转出其他人的积分。 请确保申请人账户中有足够的积分（含手续费）。
-</Warning>
-
-### API 接口
-
-```text
-POST https://www.nodeloc.com/payment/transfer/:payment_id
-```
-
-### 请求参数
-
-| 参数 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `to_user_id` | Integer | 是 | 接收方 NodeLoc 用户 ID |
-| `to_username` | String | 是 | 接收方 NodeLoc 用户名（必须与 `to_user_id` 是同一用户） |
-| `amount` | Integer | 是 | 转账积分数量（不含手续费） |
-| `order_id` | String | 是 | 你的订单号（用于幂等，唯一标识本次转账） |
-| `signature` | String | 是 | HMAC-SHA256 签名 |
-
-<Warning>
-  由于用户身份在 NodeLoc 之外，**`to_user_id` 与 `to_username` 必须同时正确并指向同一个用户**，否则请求会被拒绝（防止用户名变更或写错导致转错账户）。
-</Warning>
-
-### 手续费规则
-
-手续费根据\*\*申请人的信任等级（Trust Level）\*\*自动计算，费率沿用 `discourse-points-service` 的设置：
-
-| 信任等级 | 站点设置项 | 默认费率 |
-| --- | --- | --- |
-| TL0 | `points_transfer_fee_rate_tl0` | 10.0% |
-| TL1 | `points_transfer_fee_rate_tl1` | 5.0% |
-| TL2 | `points_transfer_fee_rate_tl2` | 2.0% |
-| TL3 | `points_transfer_fee_rate_tl3` | 1.0% |
-| TL4 | `points_transfer_fee_rate_tl4` | 0.5% |
-
-同时遵循 TL 对应的 `points_transfer_min_amount_tl{0..4}` / `points_transfer_max_amount_tl{0..4}` 限额。
-
-计算公式：
-
-```text
-fee             = round(amount * fee_rate / 100)
-total_deduction = amount + fee     // 申请人扣减
-recipient_gets  = amount           // 接收方到账
-```
-
-### 签名算法
-
-1. **准备参数**: `to_user_id`, `to_username`, `amount`, `order_id`
-2. **按键名字母顺序排序**
-3. **拼接字符串**: `key1=value1&key2=value2&...`
-4. **计算签名**: `HMAC-SHA256(token_hash, param_string)`
-   - `token_hash = SHA256(your_token)`，与发起支付一致
-
-**签名参数示例**：
-
-```text
-amount=100&order_id=transfer_20260425_001&to_user_id=123&to_username=alice
-```
-
-### 幂等性
-
-- 相同 `payment_id` \+ `order_id` 的转账被视为**同一笔**。
-- 若该订单已 `completed`，会直接返回原结果（不会重复扣款）。
-- 若该订单存在但状态不是 `completed`，请求会被拒绝。
-
-### 响应数据
-
-成功时（`200 OK`）：
-
-```json
-{
-  "success": true,
-  "transaction_id": "txn_xxx",
-  "order_id": "transfer_20260425_001",
-  "status": "completed",
-  "amount": 100,
-  "fee": 5,
-  "total_deduction": 105,
-  "from_user_id": 42,
-  "from_username": "merchant_owner",
-  "to_user_id": 123,
-  "to_username": "alice",
-  "paid_at": "2026-04-25T12:15:00Z"
-}
-```
-
-失败时（`400` / `401`）：
-
-```json
-{
-  "success": false,
-  "error": "Receiver id and username do not match"
-}
-```
-
-### 常见错误
-
-| 错误信息 | 说明 |
-| --- | --- |
-| `Invalid signature` | 签名错误，参考签名算法重新生成 |
-| `Invalid amount` | `amount` 必须是大于 0 的整数 |
-| `Receiver id and username do not match` | `to_user_id` 与 `to_username` 不匹配 |
-| `Cannot transfer to yourself` | 接收方不能是申请人自己 |
-| `Amount below minimum limit (X)` | 低于该 TL 最低限额 |
-| `Amount exceeds maximum limit (X)` | 超过该 TL 最高限额 |
-| `Insufficient balance (need X, have Y)` | 余额不足以支付 `amount + fee` |
-| `Transfer feature is disabled` | 站点已禁用转账功能 |
-| `Order already exists with status ...` | 同一 `order_id` 已存在且未完成 |
-
-### 建议使用场景
-
-- 外部站点向 NodeLoc 用户发放奖励
-- 抽奖、活动派奖
-- 佣金、分润结算
-- 收单后回灌积分到指定用户
-
----
-
-## 安全建议
-
-### 1. 保护密钥
-
-- ❌ 不要硬编码在代码中
-- ✅ 使用环境变量或密钥管理服务
-
-### 2. 使用 HTTPS
-
-- ✅ 生产环境必须使用 HTTPS
-- ✅ 回调 URL 必须是 HTTPS 地址
-
-### 3. 验证签名
-
-- ✅ 所有回调请求必须验证签名
-- ✅ 签名不匹配时拒绝请求
-
-### 4. 防止重复处理
-
-- ✅ 检查订单状态，防止重复处理
-- ✅ 转账时使用唯一 `order_id` 保证幂等
-- ✅ 使用数据库事务确保原子性
-
-### 5. 验证金额
-
-- ✅ 验证回调金额与订单金额一致
-- ✅ 金额不匹配时记录日志并告警
-
-### 6. 验证收款人
-
-- ✅ 转账前确认 `to_user_id` 与 `to_username` 来自可信来源
-- ✅ 切勿仅凭用户名转账，必须同时校验 ID
-
-### 7. 日志记录
-
-- ✅ 记录所有支付/转账相关操作
-- ✅ 记录所有回调请求（包括签名验证失败的）
-
----
-
-## 常见问题
-
-<AccordionGroup>
-  <Accordion title="Q: 签名验证失败？">
-    检查以下几点：
-
-    1. 参数是否按键名字母顺序排序
-    2. 参数拼接格式是否为 `key=value&key=value`
-    3. Secret Key 是否正确
-    4. 验证时是否排除了 `signature` 参数本身
-    5. 字符编码是否一致（UTF-8）
-  </Accordion>
-
-  <Accordion title="Q: 回调没有收到？">
-    可能原因：
-
-    1. 回调 URL 设置错误
-    2. 用户关闭了浏览器窗口
-    3. 网络问题导致跳转失败
-
-    **解决方案**：使用查询接口定期检查订单状态
-  </Accordion>
-
-  <Accordion title="Q: 如何测试？">
-    开发环境测试：
-
-    1. 使用 ngrok 等工具暴露本地服务器
-    2. 在 NodeLoc 创建测试应用
-    3. 设置回调 URL 为 ngrok 地址
-    4. 创建小金额订单测试
-  </Accordion>
-
-  <Accordion title="Q: 支持退款吗？">
-    支持全额退款，调用[退款接口](#退款)即可，不需要联系管理员。
-  </Accordion>
-
-  <Accordion title="Q: 订单会过期吗？">
-    是的，默认 30 分钟未支付会自动过期。
-  </Accordion>
-
-  <Accordion title="Q: 转账可以转给任意用户吗？">
-    可以，只要你提供的 `to_user_id` 和 `to_username` 同时正确并指向同一个 NodeLoc 用户。 转出方固定是申请该 Payment 应用的用户，无法用此接口转出其他人的积分。
-  </Accordion>
-
-  <Accordion title="Q: 转账手续费是多少？">
-    手续费按申请人当前的信任等级（TL0~TL4）计算，对应站点设置 `points_transfer_fee_rate_tl0` ~ `points_transfer_fee_rate_tl4`。 申请人扣减 `amount + fee`，接收方到账 `amount`。
-  </Accordion>
-</AccordionGroup>
-
----
-
-## API 参考
-
-### 发起支付
-
-- **URL**: `POST /payment/pay/:payment_id/process`
-- **认证**: 签名验证
-- **请求**: `amount`, `description`, `order_id`, `signature`
-- **响应**: `payment_url`, `transaction_id`, `status`, `amount`
-
-### 查询状态
-
-- **URL**: `POST /payment/query/:payment_id`
-- **认证**: 签名验证
-- **请求**: `transaction_id`, `signature`
-- **响应**: 完整交易信息（见上文）
-
-### 退款
-
-- **URL**: `POST /payment/refund/:payment_id`
-- **认证**: 签名验证
-- **请求**: `transaction_id`, `amount`, `signature`
-- **响应**: `success`, `transaction_id`, `external_reference`, `status`, `amount`, `merchant_points`
-
-### 用户转账
-
-- **URL**: `POST /payment/transfer/:payment_id`
-- **认证**: 签名验证
-- **转出方**: 固定为 Payment 应用申请人
-- **请求**: `to_user_id`, `to_username`, `amount`, `order_id`, `signature`
-- **响应**: `transaction_id`, `order_id`, `status`, `amount`, `fee`, `total_deduction`, `from_user_id`, `from_username`, `to_user_id`, `to_username`, `paid_at`
-
-### 支付回调
-
-- **方式**: 浏览器 GET 跳转
-- **URL**: 你设置的 `callback_url`
-- **认证**: 签名验证
-- **参数**: `transaction_id`, `external_reference`, `amount`, `platform_fee`, `merchant_points`, `status`, `paid_at`, `signature`
-
-## 易支付兼容接口（V2，RSA 签名）
-
-如果你的系统已经对接过[易支付](https://p.ma3fu.com/doc/index.html)（码上付）这类网关，不用再按上面的 HMAC 接口重写：NodeLoc 直接提供一套**易支付 V2 协议**的接口，把网关地址换成 NodeLoc、货币换成能量即可。任何支持易支付的程序（商城、发卡、WHMCS 插件等）都能直接用。
-
-### 对接参数
-
-| 易支付配置项 | 填什么 |
-| --- | --- |
-| 网关地址 | `https://www.nodeloc.com/payment/api`（应用卡片上的"易支付网关地址"） |
-| 商户 ID `pid` | 应用卡片上的"商户ID（易支付 pid）"，是一个数字 |
-| 商户私钥 | 在应用卡片点"生成 RSA 密钥对"，私钥只显示一次；也可以自己生成一对，把公钥填进"商户 RSA 公钥" |
-| 平台公钥 | 应用卡片上的"平台 RSA 公钥"，用来验证 NodeLoc 的响应和回调 |
-| 汇率 | 创建应用时设置"1 单位货币 = 多少能量"（默认 1 CNY = 100 能量）。接口里的 `money` 按它换算成能量向买家收取 |
-| 签名类型 | `RSA`（SHA256WithRSA） |
-
-签名规则与易支付一致：取所有非空参数，剔除 `sign` 和 `sign_type`，按参数名 ASCII 升序排列，拼成 `k1=v1&k2=v2`，用商户私钥做 SHA256WithRSA 签名后 base64。NodeLoc 的响应和回调用平台私钥同样方式签名，请用平台公钥验签。所有请求都要带 10 位秒级 `timestamp`，与服务器时间相差超过 5 分钟会被拒绝。
-
-### 接口一览
-
-| 接口 | 地址 | 说明 |
-| --- | --- | --- |
-| 页面跳转支付 | `GET/POST /payment/api/pay/submit` | 表单跳转，买家直接到 NodeLoc 支付页 |
-| 统一下单 | `POST /payment/api/pay/create` | 返回 `pay_type: "jump"` 和支付页地址 `pay_info` |
-| 订单查询 | `POST /payment/api/pay/query` | `trade_no` 或 `out_trade_no` 二选一 |
-| 订单退款 | `POST /payment/api/pay/refund` | 仅支持**全额**退款，`money` 必须等于订单金额 |
-| 关闭订单 | `POST /payment/api/pay/close` | 关闭未支付的订单 |
-| 商户信息 | `POST /payment/api/merchant/info` | 余额（能量）、今日/昨日订单数与收入 |
-
-参数名、返回字段与易支付文档相同，以下几点不同：
-
-- `money` 是你**自己货币**的金额（例如 `"9.90"` 元），NodeLoc 按应用设置的汇率换算成能量向买家收取（默认汇率 100 时 9.90 元 = 990 能量），四舍五入到整数，不足 1 能量会被拒绝。回调和查询里的 `money` 原样返回你传的金额；商户信息里的余额和收入也按汇率折成货币。平台手续费按站点设置从商户到账的能量中扣除。
-- `type` 随便传（`alipay`、`wxpay` 或留空），只会原样回传；`method`、`device` 被忽略，`pay_type` 固定返回 `jump`。
-- 同一个 `out_trade_no` 重复下单会拿到同一个 `trade_no`；已支付的订单再次下单返回 `code: 1`。
-- 查询接口的 `buyer` 是付款用户的 NodeLoc 用户名。
-
-### V1 旧版接口（MD5 签名）
-
-很多程序（发卡、商城、WHMCS 网关插件等）走的是易支付 **V1** 协议：`submit.php` / `mapi.php` / `api.php`，用"商户密钥 KEY"做 MD5 签名，没有时间戳。NodeLoc 同样提供，网关地址仍是 `https://www.nodeloc.com/payment/api`，商户密钥在应用卡片的"商户密钥 KEY（易支付 V1 / MD5）"一栏，可随时重置。
-
-| 接口 | 地址 | 说明 |
-| --- | --- | --- |
-| 页面跳转支付 | `GET/POST /payment/api/submit.php` | 参数 `pid`、`type`（可空）、`out_trade_no`、`notify_url`、`return_url`、`name`、`money`、`param`、`sign`、`sign_type=MD5` |
-| API 支付 | `POST /payment/api/mapi.php` | 返回 `{ code: 1, trade_no, payurl }`，直接跳转 `payurl` |
-| 查询单个订单 | `GET /payment/api/api.php?act=order&pid=&key=&out_trade_no=` | 也可传 `trade_no`；`status` 1 已支付 |
-| 批量查询 | `GET /payment/api/api.php?act=orders&pid=&key=` | `limit`（≤50）、`page` |
-| 商户信息 | `GET /payment/api/api.php?act=query&pid=&key=` | 余额按汇率折成货币 |
-| 退款 | `POST /payment/api/api.php?act=refund` | `pid`、`key`、`trade_no`/`out_trade_no`、`money`（须为全额）；按 V1 约定成功返回 `code: 0` |
-
-MD5 签名：非空参数剔除 `sign`、`sign_type`，按参数名 ASCII 升序拼成 `a=b&c=d`（值不做 URL 编码），末尾直接拼接商户密钥后取 MD5 小写。V1 订单支付后的异步通知和同步跳转参数为 `pid`、`trade_no`、`out_trade_no`、`type`、`name`、`money`、`trade_status`、`param`、`sign`、`sign_type=MD5`，同样用商户密钥验签，异步通知请返回 `success`。
-
-同一个应用可以同时接 V1 和 V2：请求里 `sign_type=RSA` 走 V2 验签，否则按 V1 的 MD5 处理。
-
-### 支付结果通知
-
-买家支付成功后：
-
-1. **异步通知**：NodeLoc 以 GET 请求你的 `notify_url`，参数为 `pid`、`trade_no`、`out_trade_no`、`api_trade_no`、`type`、`trade_status=TRADE_SUCCESS`、`addtime`、`endtime`、`name`、`money`、`param`、`buyer`、`timestamp`、`sign`、`sign_type`。你的服务器验签后需返回字符串 `success`；否则会在 1 分钟、5 分钟、30 分钟、2 小时、12 小时后重试，共 5 次。
-2. **同步跳转**：买家浏览器被带回 `return_url`，带同样的参数。
-
-务必验证 `sign` 并检查 `trade_status` 是否为 `TRADE_SUCCESS`；将来可能增加回调字段，验签时请把所有非空参数都算进去。
-
----
-
-**祝对接顺利！** 🚀
+易支付订单成功后，NodeLoc 向 `notify_url` 发送签名后的 GET 通知。核对签名、商户号、商户订单号 `out_trade_no`、平台订单号 `trade_no`、金额 `money` 和 `trade_status=TRADE_SUCCESS`。在数据库里幂等处理，再返回纯文本 `success` 与 HTTP 2xx。未确认送达会再试最多五次。浏览器返回地址 `return_url` 用于展示，可由服务端主动查询补查订单。

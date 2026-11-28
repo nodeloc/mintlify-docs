@@ -1,96 +1,43 @@
 ---
-title: "Review and publishing"
-description: "The review submission flow, what reviewers can see, placing apps into topics, quota limits, and troubleshooting common errors"
+title: "Submit and publish an app"
+description: "Publish a tested app to the directory and manage installs and updates"
 ---
 
-## Submitting for review
+## Submit a version
 
-```bash
-nodeloc-apps upload --note "Explain what changed in this version"
+1. Create the app in [App Authoring](https://www.nodeloc.com/en/apps/authoring). Use **Playtest** to check its interface, configuration, and behavior. You can also run `nodeloc-apps playtest` as shown in the [quickstart](/en/miniprogram/quickstart).
+2. Select **Submit new version** and describe the changes, or run `nodeloc-apps upload --note "Fix the counter display"`. The platform approves a successfully submitted version immediately and grants its ordinary scopes. Staff approve privileged scopes such as webview, posting, moderation, and charging members Energy. External hostnames need approval unless the site already allows them.
+3. After the first successful submission, the author can choose **Publish to directory**. The app appears in the [app directory](https://www.nodeloc.com/en/apps) and has a detail URL such as `/apps/my-counter`.
+
+Playtests check privileged effects such as posting, moderation, and charging Energy in rehearsal mode. Private playtest data is separate from live installation data.
+
+## Embed in a post
+
+Published interactive apps can be embedded in posts. From an authenticated same-origin session, send a JSON request to `POST /apps/installs`. Replace the example slug and post ID with actual values. The `post_id` must identify the post.
+
+```json
+{ "slug": "my-counter", "post_id": 123 }
 ```
 
-- A mini app can have **only one pending version** at a time.
-- Reviewers see the code diff, the `readme.md`, the permissions you requested, and **anything beyond the currently granted scope (highlighted)**.
-- **Approval and authorization are two separate things**: a reviewer can pass the code without expanding permissions. So only request the scopes you truly need — asking for more slows down review.
-- Rejections always come with a reason, and you'll receive a notification.
+A successful request returns HTTP `201` with an `install` object. NodeLoc adds the embed tag to the post source if needed. If the installation already exists, the request updates it to the latest approved version. Ordinary members can install `many` apps in their own editable posts. A `single` app also requires the caller to be the app author or have app management permissions.
 
-## Placing into topics
+## Install on a Node
 
-Once approved, open the mini app's detail page `/apps/<slug>`, paste a link to your own topic (or its topic ID), and you're done in one click — the embed tag is written into the topic automatically, no manual copying needed.
+After a `surface: "service"` version is published, a Node manager can find it under **Manage → Bots**, enter the settings, and enable it. See [Bots](/en/miniprogram/bots#installation-and-permissions).
 
-<Note>
-For a mini app with `placement` set to `many`, any member can place it into their own topics; with `single`, only the author and staff can place it.
-</Note>
+## Update or unlist an app
 
-**Upgrading to the latest approved version**: place it again in the original topic.
+- Compatible installations upgrade automatically when a new version is approved. Their data and configuration remain available.
+- Set `pin_installs: true` in the [manifest](/en/miniprogram/manifest) if existing post embeds should keep their previous version. New installations and bots use the latest version. Calling the embed endpoint again for the same post updates that installation.
+- Unlisting an app stops existing installations from running and keeps their data. Relist the app to resume.
+- Check the invocation log in App Authoring or run `nodeloc-apps logs --limit 50` to see outcomes and error codes. Node managers can check local runs from **Bots**.
 
-## Installing in a node
+## Default limits
 
-A [bot](/en/miniprogram/bots) has no interface, so it is not placed in a topic — it is installed against an area. **A node's owner can install one in their own node** without asking an admin: press **Install** on the app's detail page, pick the node, and fill in whatever the app declared. Installing against the whole site stays an admin's to do.
-
-After that it is managed at [/apps/nodes](https://www.nodeloc.com/apps/nodes): change its settings, or stop it. Stopping only makes it quiet — what it stored stays where it is.
-
-The settings form is built from the fields the app declared, rather than being a box to type JSON into:
-
-<Frame>
-  <img src="/images/screenshots/miniprogram-node-settings.png" alt="The settings form, built from the fields the app declared" />
-</Frame>
-
-## Quotas and limits
-
-|  | Limit |
-|---|---|
-| Bundled code | 512 KB |
-| `readme.md` | 64 KB |
-| Blocks tree | 500 nodes / 32 levels of nesting / 256 KB |
-| Per-invocation duration | Site-configurable; 3 seconds by default |
-
-## Troubleshooting
-
-<AccordionGroup>
-  <Accordion title="This app already has a pending version">
-    Wait for the review result, or ask a reviewer to reject it first.
-  </Accordion>
-  <Accordion title="fetch fails inside the sandbox">
-    The sandbox has no network access — that's by design, and it will not change. To reach an outside service, return an `http.fetch` effect: the site makes the request and the answer arrives as a separate `onFetch` invocation. See [Bots](/en/miniprogram/bots#reaching-outside).
-  </Accordion>
-  <Accordion title="E_HTTP_DOMAIN_DENIED">
-    That host is not on this app's approved list. Request it in `domains` in `app.json` and submit again. Exact hostnames only — no wildcards, no scheme, no path.
-  </Accordion>
-  <Accordion title="E_SCOPE_UNAVAILABLE">
-    The site has that capability switched off entirely, regardless of what your app was granted. Ask an admin.
-  </Accordion>
-  <Accordion title="E_MOD_UNAVAILABLE">
-    The site has switched that capability off entirely — pinning or branch-closing is not enabled here. It is not about what the bot was granted; there is no permission to be short of. Ask an admin.
-  </Accordion>
-  <Accordion title="E_MOD_OUT_OF_SCOPE / E_MOD_DENIED / E_MOD_PROTECTED">
-    In order: acting outside where the app was installed; the app's own account has no such power there; and the target is staff or one of that node's moderators, which is always refused.
-  </Accordion>
-  <Accordion title="E_POST_QUOTA / E_POST_TOPIC_QUOTA">
-    This app has spent its posts for the day, or this topic has taken its day's bot posts — the second is counted across every app together.
-  </Accordion>
-  <Accordion title="The bot is installed but never does anything">
-    A bot that only works on a schedule must export `onInstall` and register its first `schedule.add` there, or `onSchedule` never fires. Also check the events line up: a topic's first post arrives as `topic_created`, never as `post_created`.
-  </Accordion>
-  <Accordion title="Not signed in. Run nodeloc-apps login first.">
-    You're not logged in, or you switched machines. Run `nodeloc-apps login`.
-  </Accordion>
-  <Accordion title="E_SCOPE_DENIED">
-    An effect you returned requires a scope that hasn't been granted. Use `nodeloc-apps logs` to find the invocation, then request the scope in `scopes` in `app.json` and resubmit for review.
-  </Accordion>
-  <Accordion title="E_INVALID_BLOCKS">
-    The component tree contains an unknown type or prop, or exceeds the 500 node / 32 level / 256 KB limit.
-  </Accordion>
-  <Accordion title="E_APP_TIMEOUT / E_APP_OUT_OF_MEMORY">
-    The sandbox killed the invocation. Handlers need to compute fast and use little memory.
-  </Accordion>
-  <Accordion title="window.community is undefined in the webview">
-    The mini app hasn't been granted the `webview` permission, or the site hasn't enabled webview support.
-  </Accordion>
-  <Accordion title="Client reports X is not defined">
-    Page JS is injected as source, not a closure, so module-level constants must be injected too. See [Writing handlers](/en/miniprogram/handlers).
-  </Accordion>
-  <Accordion title="The mini app can only be placed in one location">
-    Your `placement` is `single` — which holds for nodes as well as topics. If you truly need multiple locations, change it to `many`, but think through the fact that the shared region will be split; use `kv.app` for anything that has to be shared across installs.
-  </Accordion>
-</AccordionGroup>
+| Item | Limit |
+| --- | --- |
+| Bundle | 512 KiB |
+| Readme | 64 KiB |
+| Effects per invocation | 20 |
+| KV keys per private or shared store | 100, with up to 8 KiB per value |
+| Scheduled jobs per installation | 5 |

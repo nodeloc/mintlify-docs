@@ -1,104 +1,74 @@
 ---
 title: "快速开始"
-description: "安装 nodeloc-apps CLI，登录、初始化项目、playtest 热重载、提交审核的完整流程"
+description: "用网页或 nodeloc-apps CLI 开发、试玩和提交首个版本"
 ---
 
-发布小程序有两条路线：**网页发布**（不装任何东西，适合小改动和第一次试水）和 **CLI**（本地写代码、热重载、看日志，推荐）。
+示例是一个用原生组件显示的计数器。它使用 `kv` 保存当前用户在当前安装中的计数。登录 NodeLoc 后，需要有创建应用权限才可以使用开发入口。
 
-## 路线 A：网页发布
+## 在网页中试玩
 
-<Steps>
-  <Step title="打开作者中心">
-    访问 [www.nodeloc.com/apps/authoring](https://www.nodeloc.com/apps/authoring)。
-  </Step>
-  <Step title="新建小程序">
-    点击「新建 app」，填写名字和 slug（小写字母、数字、短横线）。
-  </Step>
-  <Step title="粘贴代码">
-    把 handler 代码粘进编辑框，勾选需要的权限。
-  </Step>
-  <Step title="提交审核">
-    等待管理员审核。通过后去详情页把小程序投放进帖子，见[审核与发布](/miniprogram/publishing)。
-  </Step>
-</Steps>
+1. 打开[开发应用](https://www.nodeloc.com/apps/authoring)，创建**小程序**类型的应用。标识由小写字母、数字和连字符组成。
+2. 打开卡片的**试玩**，将下方代码作为一个 JavaScript 模块粘贴到**代码**栏。界面选**原生组件**，勾选 `kv`，放置方式可选**谁都可以放进自己的帖子**。
+3. 点**保存并试玩**，在同一页的试玩区点击**加一**。网页试玩只有作者能看见。
 
-## 路线 B：CLI（推荐）
+```javascript
+function screen(count) {
+  return {
+    type: "vstack",
+    gap: "small",
+    children: [
+      { type: "text", value: `点击次数：${count}` },
+      { type: "button", label: "加一", action: "bump", variant: "primary" },
+    ],
+  };
+}
 
-### 安装
+export async function render(ctx, api) {
+  const count = (await api.kv.get("count")) ?? 0;
+  return { blocks: screen(count), state: { count } };
+}
 
-需要 **Node.js 22 或更高**。CLI 尚未发布到 npm registry，从源码安装：
-
-```bash
-git clone https://github.com/nodeloc/nodeloc-apps-cli.git
-cd nodeloc-apps-cli
-npm install -g .
-
-nodeloc-apps --help
+export async function onAction(ctx) {
+  const count = ctx.state?.count ?? 0;
+  if (ctx.action_id !== "bump") {
+    return { blocks: screen(count), state: { count } };
+  }
+  const next = count + 1;
+  return {
+    blocks: screen(next),
+    state: { count: next },
+    effects: [{ type: "kv.set", key: "count", value: next }],
+  };
+}
 ```
 
-### 登录
+## 使用命令行开发
+
+CLI 需要 Node.js 22 或更高版本。登录时终端会显示链接和校验码。打开链接，确认网页上的码与终端一致，再批准请求。
 
 ```bash
+npm install -g @nodeloc/apps-cli
 nodeloc-apps login --site https://www.nodeloc.com
+nodeloc-apps init my-counter --template counter
+cd my-counter
 ```
 
-终端会打印一个校验码和一个链接。在浏览器里打开链接，**核对页面上的码和终端里的一致**（不一致就直接关掉——那说明这个批准请求不是你发起的），点「批准」，终端自动拿到凭据。
-
-凭据存在 `~/.config/nodeloc-apps/credentials.json`，仅本人可读。这把 key 只能发布你自己的小程序，站上别的事一件都干不了。再次 `login` 会让上一把立即失效。
+`counter` 是组件计数器模板，另外有 `race` 和 `bot`。项目以 `app.json` 为清单、默认入口为 `src/main.js`。可以在项目根目录加 `readme.md`。
 
 ```bash
-nodeloc-apps whoami    # 查看当前登录身份
-nodeloc-apps logout    # 删除本机凭据
+nodeloc-apps dev
+nodeloc-apps playtest
 ```
 
-<Tip>
-**CI 或没有浏览器的机器**：在作者页点「生成 key」，改用环境变量（优先级高于 `login` 存下的凭据）：
+`dev` 在本地打包并检查，不上传。`playtest` 推送到你的私有安装，并监听入口目录中的 JavaScript 变化。完成后用 Ctrl+C 停止监听。可在网页的试玩表单粘贴代码，直接预览同样的组件。
+
+## 提交版本
 
 ```bash
-export NODELOC_APPS_SITE=https://www.nodeloc.com
-export NODELOC_APPS_API_KEY=...
-export NODELOC_APPS_API_USERNAME=你的用户名
-```
-</Tip>
-
-### 初始化项目
-
-```bash
-nodeloc-apps init my-game --template counter   # counter | race
-cd my-game
+nodeloc-apps upload --note "Update counter"
+nodeloc-apps logs --limit 50
 ```
 
-```
-my-game/
-  app.json        # 平台读取的配置
-  readme.md       # 详情页展示的介绍，可选
-  src/main.js     # 入口，模板已经能跑
-```
+`upload` 提交的版本即时生效。第一次提交后还需在网页点**发布到目录**，其他人才能从目录找到应用。若申请了外部主机，CLI 会显示各主机的审批状态。参见[发布与安装](/miniprogram/publishing)。
 
-| 模板 | 内容 |
-|---|---|
-| `counter` | 最小 blocks 示例：一个按钮、一个计数器 |
-| `race` | 多人 blocks 示例：谁先按下谁得分，演示「客户端只说『我按了』，输赢由 handler 裁决」的可信模式 |
-
-### 开发循环
-
-```bash
-nodeloc-apps dev        # 打包 + 静态检查，不上传
-nodeloc-apps playtest   # 推到只有你能看见的私有安装，改文件自动重推
-nodeloc-apps upload --note "加了排行榜"   # 提交审核
-nodeloc-apps logs --limit 50              # 查看运行日志
-```
-
-- `dev` 会把相对 import 内联成单个模块，并提前拦掉服务端一定会拒的写法（缺 `render` 导出、`eval`、`node:` 内建模块、浏览器全局、`fetch`）。
-- `playtest` 的安装**只有你自己看得见**，不需要审核，可以随便试。它监听 `src/` 下的 `.js` 改动，存盘即重推，页面自动刷新。
-- `logs` 输出每次调用的 handler、结果、耗时和错误码：
-
-```text
-14:32:07  render    ok           12ms
-14:32:11  onAction  ok            8ms
-14:32:19  onAction  error        31ms  E_SCOPE_DENIED
-```
-
-<Card title="下一步：配置 app.json" icon="file-code" href="/miniprogram/manifest">
-  了解平台读取的全部字段
-</Card>
+CLI 凭据仅用于授权的开发接口，可用 `nodeloc-apps whoami` 核对身份，用 `nodeloc-apps logout` 移除本机凭据。自动化环境可以使用 `NODELOC_APPS_SITE`、`NODELOC_APPS_API_USERNAME` 和 `NODELOC_APPS_API_KEY`，将密钥保存在执行环境的机密配置中。

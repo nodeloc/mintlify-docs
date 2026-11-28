@@ -1,34 +1,35 @@
 ---
-title: "Telegram Notifications"
-description: "Link Telegram to receive instant forum notifications"
+title: "Telegram notifications"
+description: "Connect Telegram to NodeLoc, choose which notifications to receive, and troubleshoot delivery"
 ---
 
-By linking Telegram, you can receive instant notifications from the NodeLoc forum, making it easy to stay on top of community activity.
+NodeLoc can send selected notifications to Telegram. Open [Settings → Notifications](https://www.nodeloc.com/en/settings#notify) and check the connection status on the **Telegram** card.
 
-## Linking steps
+<Frame caption="The Telegram channel in notification settings">
+  <img src="/images/screenshots/en/telegram-setting.png" alt="NodeLoc notification settings with Telegram connection controls" />
+</Frame>
+
+## Connect Telegram
 
 <Steps>
-  <Step title="Get your Chat ID">
-    Open Telegram and message the bot [@nler_bot](https://t.me/nler_bot). The bot will automatically reply with your **unique Chat ID**.
+  <Step title="Start connecting Telegram">
+    Select **Link Telegram**. On your first connection, Telegram asks you to sign in and allow the bot to send messages. If Telegram is already linked to your account, NodeLoc tries to send a test message directly.
   </Step>
-  <Step title="Enter your Chat ID">
-    Log in to the NodeLoc forum, go to [Preferences → Profile](https://www.nodeloc.com/my/preferences/profile), find "Telegram Notifications", enter the ID returned by the bot, and save.
-  </Step>
-  <Step title="Start receiving notifications">
-    Once saved, forum notifications such as private messages, replies, and likes will be pushed to your Telegram.
+  <Step title="Check for a test message">
+    After you return to NodeLoc, it tries to send a test notification. Once it arrives, choose which events should notify you through Telegram.
   </Step>
 </Steps>
 
-<Frame>
-  <img src="/images/screenshots/en/telegram-setting.png" alt="The Telegram notification field in Preferences" />
-</Frame>
+If NodeLoc reports a delivery problem, select **Open Telegram** and press **Start** in the bot chat. Unblock the bot first if you previously blocked it. Return to NodeLoc and select **I've sent it** to retry. Once connected, use **Send a test** to check delivery again.
 
-## Notes
+## Manage notifications
 
-- Leave the field empty to **disable** Telegram notifications.
-- If you don't receive notifications, check that the ID was entered correctly, or get it again from the bot and re-save.
-- Make sure Telegram message notifications are enabled and that you haven't blocked @nler_bot.
+- In the event list, select which events go to Telegram, such as replies, mentions, or direct messages. You can configure in-app notifications separately.
+- Choose whether Telegram messages include a content preview. Quiet hours also apply to routine Telegram notifications.
+- Turn off the Telegram channel to pause delivery, or select **Disconnect** to remove the notification connection. To manage Telegram as a sign-in method, open [Settings → Account](https://www.nodeloc.com/en/settings#account) and look under **Connected accounts**.
 
-<Tip>
-  Telegram notifications supplement on-site notifications. Important account security notifications are still sent by email.
-</Tip>
+If the Telegram channel shows **Unavailable**, the site has not configured a notification bot.
+
+## Reply from Telegram
+
+If the bot says you can reply to a notification, long-press or right-click it and select **Reply**. Send a text reply to respond to the post or direct message. Only individual, replyable notifications from the last 30 days support replies. Your NodeLoc posting and messaging permissions still apply.

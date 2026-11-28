@@ -1,76 +1,39 @@
 ---
 title: "Posting & Replying"
-description: "Create topics, reply to posts, editor features, and read permission settings"
+description: "Create topics, save drafts, reply, and manage your posts"
 ---
 
-## Create a Topic
+## Create a topic
 
-<Steps>
-  <Step title="Choose a node">
-    Find a suitable node (section) on the homepage or in the [node list](https://www.nodeloc.com/nodes), enter it, and click "New Topic". You can also click the "New Topic" button in the top navigation directly and choose a node in the editor.
-  </Step>
-  <Step title="Write the title and content">
-    Enter a clear title, choose the correct node and tags, then write the body in Markdown.
-  </Step>
-  <Step title="Set read permissions (optional)">
-    The "Read Permission" dropdown below the title lets you restrict the topic to users of specific trust levels — see [Topic Read Permissions](/en/features/read-permission).
-  </Step>
-  <Step title="Publish">
-    Click "Create Topic" to publish. Before publishing, you can also attach a [red envelope](/en/features/red-envelope) or a [lottery](/en/features/lottery).
-  </Step>
-</Steps>
+1. Select **New post** in the header, or browse the [Node directory](https://www.nodeloc.com/en/nodes) and post from a suitable Node. On mobile, use the compose button in the bottom-right corner.
+2. Confirm the Node in the composer. Choose relevant tags and check its rules and posting requirements.
+3. Write a title and body. You can pick a post type such as link, poll, [red envelope](/en/features/red-envelope), or [lottery](/en/features/lottery). Use the [read-permission control](/en/features/read-permission) beside the title to limit who can read the topic.
+4. Select **Publish**. To finish later, save a draft and return to [Drafts](https://www.nodeloc.com/en/drafts). When scheduling is available, choose a time from the publish menu. Topics with a red envelope, lottery, or [escrow trade](/en/features/trades) publish immediately.
 
 <Frame>
-  <img src="/images/screenshots/en/composer.png" alt="Topic composer with red envelope and lottery buttons at the bottom" />
+  <img src="/images/screenshots/en/composer.png" alt="Composer with Node, tags, post types, and editing tools" />
 </Frame>
 
-## Editor Features
+## Editor features
 
-The editor supports Markdown syntax, and the toolbar provides common formatting: bold, italic, headings, lists, quotes, code blocks, links, image uploads, and more.
+- Switch between the **Markdown** and **rich text** editors. The toolbar has controls for bold, quotes, code, links, tables, and emoji.
+- Add images from the toolbar, paste them, or drag them into the editor. If **Upload video** is available, you can add a video. Readers can play it in the post after processing.
+- The lock icon opens **Hidden content**. Select **Logged-in only** or **Node members only** to restrict part of a post. See [Hidden Content](/en/features/hidden-content).
 
-### Insert Hidden Content
+## Reply and interact
 
-The extension buttons in the toolbar let you insert three types of hidden content tags into a post:
-
-- **Reply-to-view** `[reply]...[/reply]`: visible after the reader replies
-- **Login-to-view** `[login]...[/login]`: visible to logged-in users only
-- **Pay-to-view** `[pay amount=100]...[/pay]`: visible after the reader pays Energy
-
-See [Hidden Content](/en/features/hidden-content) for detailed usage.
-
-### Upload Images and Videos
-
-- Click the upload button in the toolbar, or paste/drag images directly into the editor.
-- Video files (mp4, mov, webm, etc., up to 500MB each) are automatically transcoded after upload and displayed in a playable inline player once transcoding completes.
-
-## Reply and Interact
-
-- **Reply to a topic**: click the "Reply" button at the bottom of the topic.
-- **Reply to a specific post**: click the reply button in that post's action bar; it automatically quotes and links the context.
-- **Like**: click ❤️ to like a post — the author earns Energy.
-- **Reward**: click the ⚡ button in the post's action bar to reward the author with Energy — see [Rewards](/en/features/reward).
-- **Quote**: select text in a post and click the "Quote" button that appears to quote that passage.
+- Reply to the topic in the discussion area. On mobile, tap **Join the discussion** at the bottom.
+- To respond to a specific post, select **Reply** next to it. To quote a passage, select the text and use **Quote**.
+- Use the up arrow to **upvote** a post. Eligible upvotes count toward the author's reputation.
+- When tipping is enabled, use the post's more-actions menu to [tip the author](/en/features/reward).
 
 <Frame>
-  <img src="/images/screenshots/en/post-actions.png" alt="Post action bar" />
+  <img src="/images/screenshots/en/post-actions.png" alt="Voting, reply, and more-actions controls on a topic page" />
 </Frame>
 
-## Manage Your Content
+## Manage your content
 
-- **Edit**: after posting, click the ✏️ icon in the bottom-right corner of the post to edit it within a limited time.
-- **Delete**: you can delete your own posts within a short window.
-- **Pin a reply**: topic authors can pin any reply in the topic to the top to highlight important information. Select "Pin" from the post's "⋯" menu; click again to unpin.
-
-## Posting Tips
-
-<AccordionGroup>
-  <Accordion icon="lightbulb" title="Choose the right node">
-    Posting in the wrong node hurts visibility and your topic may be moved by an administrator. If you're unsure where to post, [browse all nodes](https://www.nodeloc.com/nodes) first to see what each node covers.
-  </Accordion>
-  <Accordion icon="lightbulb" title="Write a good title">
-    The title is key to attracting clicks. State your topic clearly and avoid uninformative titles like "Help" or "Come take a look".
-  </Accordion>
-  <Accordion icon="lightbulb" title="Use tags wisely">
-    Tags improve the chances of your post being found in search, e.g. VPS, AI, help, AFF.
-  </Accordion>
-</AccordionGroup>
+- To edit a topic, open **More actions → Edit** at the top of the topic. You can change the title, body, tags, and read permissions. The editor shows whether you can move the topic to another Node.
+- To edit a reply, open its **⋯** menu and select **Edit**.
+- If you have permission, the menu shows **Delete topic** or **Delete**. Contact a Node moderator if the topic already has replies and you cannot delete it.
+- If the topic has the site's help tag, select **Accept** below the reply that resolves the question.

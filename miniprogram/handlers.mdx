@@ -1,203 +1,108 @@
 ---
-title: "编写 handler"
-description: "handler 签名、ctx 上下文字段、render/onAction 与 webview/onMessage 写法、后台 handler、api 读取与 effects 写入"
+title: "处理函数"
+description: "在 NodeLoc 沙箱中渲染界面、响应操作和声明写入"
 ---
 
-所有 handler 的签名都是 `(ctx, api)`，都可以是 async。每个 handler 返回 `{ blocks, state, effects }` 三件套：
+小程序从 JavaScript 入口导出处理函数，参数依次是 `ctx` 和 `api`。NodeLoc 提供当前调用的上下文和允许读取的数据。处理函数返回 JSON 可序列化的结果，并用 `effects` 数组声明要写入的内容。平台会检查权限、数据和额度，再执行这些改动。
 
-- `blocks`：组件树；`null` 表示界面不用变
-- `state`：随下次调用回传的本地状态
-- `effects`：要写数据、发通知等操作，声明出来由站点逐条校验后在一个事务里提交
+## 上下文
 
-## ctx：上下文
+| 字段 | 用途 |
+| --- | --- |
+| `ctx.install_id`、`ctx.version` | 安装 ID 和当前版本号 |
+| `ctx.user` | 当前成员的 `id`、`username`、`avatar_url`，匿名调用时为 `null`，后台调用不提供此字段 |
+| `ctx.post_id`、`ctx.topic_id`、`ctx.category_id` | 帖子安装所在的帖子、主题、节点 ID |
+| `ctx.config` | 安装时填写的[设置](/miniprogram/manifest#机器人安装设置) |
+| `ctx.state` | 上一次调用返回的短期界面状态 |
+| `ctx.action_id`、`ctx.inputs` | `onAction` 收到的按钮动作名和表单值 |
+| `ctx.method`、`ctx.params` | `onMessage` 收到的方法名和参数 |
+| `ctx.event`、`ctx.data` | `onTrigger` 收到的站点事件名和事件数据 |
 
-```json
-{
-  "install_id": 12,
-  "version": 3,
-  "locale": "zh_CN",
-  "config": {},
-  "topic_id": 481,
-  "post_id": 1902,
-  "category_id": 5,
-  "user": { "id": 7, "username": "ada", "avatar_url": "..." },
-  "state": {}
-}
-```
+## 组件界面
 
-| 字段 | 说明 |
-|---|---|
-| `install_id` / `version` | 当前安装与版本号 |
-| `locale` | 当前用户的语言 |
-| `config` | 安装时的配置 |
-| `topic_id` / `post_id` / `category_id` | 小程序所在的帖子位置 |
-| `user` | 当前用户；匿名访问时为 `null` |
-| `state` | 上一次 handler 返回的 state |
-| `action_id` / `inputs` | 仅 `onAction`：被点按钮的 action 与表单输入 |
-| `method` / `params` | 仅 `onMessage`：页面调用的方法与参数 |
+`render` 返回[组件树](/miniprogram/blocks)。按钮动作交给 `onAction`，它可以返回新的组件树和状态。状态令牌按安装和查看者绑定，有效期 6 小时。重新打开页面后还要保留的数据应存入 KV。
 
-这个列表就是隐私边界——它有意很窄，因为它对所有小程序作者可见。
-
-## Blocks：render 与 onAction
-
-blocks 小程序返回组件树，由站点原生渲染：
-
-```js
-export async function render(ctx, api) {
-  const count = (await api.kv.get("count")) ?? 0;
-  return { blocks: view(count), state: { count }, effects: [] };
+```javascript
+export function render(ctx) {
+  return view(ctx.state?.count ?? 0);
 }
 
-export async function onAction(ctx, api) {
-  if (ctx.action_id !== "bump") {
-    return { blocks: null, state: ctx.state, effects: [] };
-  }
-  const count = (ctx.state?.count ?? 0) + 1;
-  return {
-    blocks: view(count),
-    state: { count },
-    effects: [{ type: "kv.set", key: "count", value: count }],
-  };
+export function onAction(ctx) {
+  const count = ctx.state?.count ?? 0;
+  return view(ctx.action_id === "bump" ? count + 1 : count);
 }
 
 function view(count) {
   return {
-    type: "vstack", gap: "small", children: [
-      { type: "text", value: `点了 ${count} 次`, weight: "bold" },
-      { type: "button", label: "再点一次", action: "bump", variant: "primary" },
-    ],
+    state: { count },
+    blocks: {
+      type: "vstack",
+      gap: "small",
+      children: [
+        { type: "text", value: String(count), weight: "bold" },
+        { type: "button", label: "+1", action: "bump", variant: "primary" }
+      ]
+    }
   };
 }
 ```
 
-## Webview：webview 与 onMessage
+## 网页界面
 
-webview 小程序自己画界面（HTML + CSS + JS），有真正的客户端循环：
+获准使用 `webview` 后，`webview` 导出函数可返回 `html`、`css` 和 `js`。网页运行在隔离的 iframe 中，通过 `window.community.call(method, params)` 调用 `onMessage`，该处理函数返回的 `result` 会传回网页。
 
-```js
-export async function webview(ctx, api) {
-  return { html: "...", css: "...", js: "..." };
+```javascript
+export function webview() {
+  return {
+    html: '<button id="ping">发送 Ping</button><output id="reply"></output>',
+    js: `
+      document.querySelector("#ping").addEventListener("click", async () => {
+        const reply = document.querySelector("#reply");
+        try {
+          const result = await window.community.call("ping");
+          reply.textContent = result.reply;
+        } catch (error) {
+          reply.textContent = error.message;
+        }
+      });
+    `
+  };
 }
 
-export async function onMessage(ctx, api) {
-  // 页面通过 window.community.call(method, params) 到达这里
-  if (ctx.method !== "submit") {
-    return { blocks: null, state: null, effects: [] };
-  }
-  // 校验、算分、写共享区
-}
-```
-
-### 让分数可信：种子回放
-
-页面里的分数不可信。要上榜，就得让服务端能**验算**：服务端发一个种子，页面回传走法序列，`onMessage` 用同一份模拟逻辑重放，算出真实分数。作弊者要上榜就得真把游戏玩好——站内的贪吃蛇小程序就是这样：分数由服务端重放走法算出。
-
-<Warning>
-页面里的 JS 是以**源码字符串**注入的，不是闭包。它引用的任何模块级常量都必须一并写进注入的前言里，否则运行时报 `X is not defined`。
-</Warning>
-
-## 后台 handler
-
-| handler | 触发时机 |
-|---|---|
-| `onTrigger(ctx, api)` | `triggers` 里声明的站点事件 |
-| `onSchedule(ctx, api)` | `schedule.add` 登记的定时任务 |
-| `onFetch(ctx, api)` | 你声明的某次 `http.fetch` 有结果了 |
-| `onInstall(ctx, api)` | 小程序被装上去的那一刻，跑一次 |
-
-四者都以小程序自己的机器人账号运行，**读不到任何成员的私有数据**。它们的读写都落在小程序的共享区，所以后台运行里 `api.kv.get` 读回来的就是上一次后台运行存进去的东西。
-
-后台调用的 `ctx` 长这样：
-
-```json
-{
-  "background": true, "install_id": 12, "config": {},
-  "event": "post_created",
-  "data": { "topic_id": 481, "post_id": 1902, "user_id": 7, "author_id": 7 },
-  "job_key": "daily", "payload": {},
-  "request_id": "weather", "ok": true, "status": 200, "body": "..."
+export function onMessage(ctx) {
+  return { result: ctx.method === "ping" ? { reply: "pong" } : null };
 }
 ```
 
-没有界面、只靠这些 handler 干活的小程序叫 **service**，详见[机器人](/miniprogram/bots)。
+排行榜应由服务端计算分数。例如，发出随机种子，在后续消息中接收玩家操作序列，再按同一套规则重放。
+
+## 后台处理函数
+
+| 导出名 | 何时调用 |
+| --- | --- |
+| `onInstall` | 安装机器人后，可用于初始化设置或注册定时任务 |
+| `onTrigger` | 收到清单中订阅的站点事件时 |
+| `onSchedule` | 定时任务到期时，带 `ctx.job_key` 和 `ctx.payload` |
+| `onFetch` | 外部请求完成时，带 `ctx.request_id`、`ctx.ok`、`ctx.status`、`ctx.headers`、`ctx.body` 和 `ctx.error` |
+
+后台函数以应用账号执行。详见[机器人](/miniprogram/bots)。
 
 ## 权限与数据
 
-读（通过 `api`，都要 `await`；数据在调用前已由平台预取，沙箱里不会真的去查库）：
+| 读取接口或写入声明 | 权限 | 数据范围 |
+| --- | --- | --- |
+| `api.kv.get(key)`、`api.kv.list()`、`kv.set`、`kv.delete` | `kv` | 前台调用使用当前成员在本安装下的数据，后台调用使用本安装的共享区 |
+| `api.kv.listPublic()`、`kv.shared.set`、`kv.shared.delete` | `kv.shared` | 本安装的共享数据 |
+| `api.kv.app.get(key)`、`kv.app.set`、`kv.app.delete` | `kv.app` | 跨同一应用的安装共享数据。读取只预取与本次调用相关的 `user:<id>` 键。 |
+| `api.post.get(id)`、`api.topic.get(id)`、`api.post.recentByUser(id)` | `post.read` | 平台按调用预取允许读取的内容，超出范围的 ID 返回空值 |
+| `api.points.balance()`、`points.award` | `points` | 查余额和发放能量 |
+| `api.points.spends()`、`points.spend` | `points.spend` | 本安装最近的付款记录和收款请求 |
+| `post.create`、`post.reply` | `post.write` | 由机器人代表安装发帖或回帖 |
 
-| 调用 | 内容 | 需要 scope |
-|---|---|---|
-| `api.kv.get(key)` / `api.kv.list()` | 当前成员在本安装下的数据 | `kv` |
-| `api.kv.listPublic()` | 共享区（本安装） | `kv.shared` |
-| `api.kv.app.get(key)` | 整个小程序的记忆，跨所有安装 | `kv.app` |
-| `api.points.balance()` | 积分余额 | `points` |
-| `api.points.spends()` | 当前成员在本安装下的付款记录（最近 10 条） | `points.spend` |
-| `api.post.get(id)` / `api.topic.get(id)` | 本次调用所关于的帖子和主题 | `post.read` |
-| `api.post.recentByUser(id)` | 那个人最近的帖子，限于小程序够得着的范围 | `post.read` |
+写入用对象声明。例如 `{ type: "kv.set", key: "count", value: 1 }`。此外，`webview` 和 `moderate.post`、`moderate.topic`、`moderate.user` 都需要工作人员授权。代码需联系外部服务器时使用 [`http.fetch`](/miniprogram/bots#外部服务)。
 
-写（返回 `effects`，逐条校验后在一个事务里提交）：
+### 能量交易
 
-| effect | 需要 scope |
-|---|---|
-| `kv.set` / `kv.delete` | `kv` |
-| `kv.shared.set` / `kv.shared.delete` | `kv.shared` |
-| `ui.toast` / `ui.navigate` | `ui` |
-| `points.award` | `points` |
-| `points.spend` | `points.spend`（特权） |
-| `rt.publish` | `realtime` |
-| `schedule.add` / `schedule.cancel` | `schedule` |
-| `kv.app.set` / `kv.app.delete` | `kv.app` |
-| `notify.user` | `notify` |
-| `http.fetch` | `http` |
-| `post.create` / `post.reply` | `post.write` |
-| `flag.create` | `flag.create` |
-| `post.delete` / `post.recover` | `moderate.post` |
-| `topic.close` / `topic.tag` | `moderate.topic` |
-| `post.pin` / `post.unpin` | `moderate.topic` |
-| `post.lock` / `post.unlock` | `moderate.topic` |
+`points.award` 通常从安装者余额中划拨能量。前台奖励当前成员，后台要将 `user_id` 指向本次事件的发起者。站方指定的平台出资安装另计。
 
-四条要记住的：
-
-- **共享区只有 handler 写得进去。** 成员的 `kv.set` 永远只落到自己的命名空间，排行榜因此可信。
-- **广播只是信号。** 收到 `rt.publish` 的客户端会重新走一次带权限校验的渲染，广播内容本身从不被当作状态。
-- **`api.post.get` 只对本次调用相关的帖子有答案**，其他 id 一律返回 `null`。预取正是装在一个角落里的小程序读不到整站的原因。
-- **`kv.app` 不能被枚举。** 它只对本次调用涉及的人作答，因为真实站点上这块区域是一张几万行的查找表，整份交出去等于把它塞进每一次调用的内存里。
-
-<Note>
-`context` 是隐式授予的，不用申请。`post.write`、`moderate.post`、`moderate.topic`、`webview`、`points.spend` 是**特权权限**：只有管理员能授予（`points.spend` 还各自对应一个必须打开的站点设置）。发帖和处置内容的详细规则见[机器人](/miniprogram/bots)。
-</Note>
-
-## 积分：安装方与成员之间的账，不是平台发的钱
-
-`points.award` 不是凭空发的。它是一次转账：积分从**安装这个小程序的人**的余额里扣出，转给获奖成员。安装方余额盖不住这一批时整批 effects 被拒（`E_POINTS_FUNDS`）；站点没有积分系统时同样被拒（`E_POINTS_UNAVAILABLE`）。唯一的例外是管理员把某个安装显式标记为「平台出资」，那个安装发的积分才由站点直接铸造。无论谁出钱，单次上限、每小程序每日上限、每成员每日上限三道闸都在。
-
-成员自己触发的调用里，获奖的就是这位成员。后台运行（`onTrigger` 等）以机器人身份执行，要在 effect 里写 `user_id` 指明收款人，而且只能是**这次事件的主角**——`ctx.data.user_id`，比如 `member_invited` 里的邀请人；指向别人会被拒（`E_POINTS_DENIED`）。这就是"每拉一个人给 X 能量"的写法：装在节点上的机器人听 `member_invited`，给 `data.inviter_id` 发 `points.award`，能量从安装它的节点主余额里扣。
-
-反方向也存在：**卖东西**。`points.spend`（特权权限，管理员审核时单独授予）不是扣费，是发问：
-
-```js
-{ type: "points.spend", request_id: "skin-gold", amount: 30, label: "金色皮肤" }
-```
-
-它做的唯一一件事，是让**站点自己**（不是你画的界面）弹出一个确认框，写明金额、用途和收款方。成员在那里点「支付」，积分才会从他的余额转给安装方（平台出资的安装则直接销毁），然后你的 `onSpend(ctx, api)` 被调用，`ctx.spend` 带着 `{ request_id, amount, status: "paid" }`——在这里发货（`kv.set` 之类）。成员点「不用了」或者放过期（5 分钟内不答复自动作废），什么都不会发生。
-
-<Warning>
-**这个确认框你画不了，也点不了。** 无论你的按钮上写什么，成员真正确认的内容都来自站点自己的记录，不是你的界面。一次调用只能问一个问题，新的问题会替掉还没回答的旧问题；单次和每成员每日花费都有上限。
-</Warning>
-
-`onSpend` 崩了钱照样算付了——用 `api.points.spends()` 对账，把付了钱没发的货补上，发货逻辑要按 `request_id` 幂等，重复调用不能重复发货。webview 小程序通过 `community.onSpend = fn` 收到同样的结果通知。
-
-管理员在应用后台把一个安装标记为「平台出资」后，那个安装的 `points.award` 由站点铸造、`points.spend` 直接销毁积分，不经过任何人的余额——多用于站方自营、不该向安装者收费的官方小程序。
-
-## 用读者的语言说话
-
-`ctx.locale` 是论坛自己的语言。你读到的帖子上的 `post.locale` 是那位成员的。用哪个，取决于你写的东西给谁看：
-
-| 内容 | 用谁的语言 |
-|---|---|
-| 主题里所有人都会读到的帖子 | `ctx.locale` |
-| 回复某一个人——问候、提醒 | `post.locale`，退到 `ctx.locale` |
-| 旗标 | `ctx.locale`——读它的是版主 |
-| 发给模型的提示词 | 都不用，固定一种语言 |
-
-回退顺序：精确匹配 → 同语言的其他地区写法 → 英文。写了 `zh_CN` 的小程序不该让 `zh_TW` 读者看到英文——简体离他们读的东西比英文近得多。
+`points.spend` 带 `request_id`、正整数 `amount` 和用途 `label`。站点向当前成员显示金额及收款方。成员确认后才扣款，平台调用 `onSpend(ctx, api)` 并提供 `ctx.spend`，网页可通过 `window.community.onSpend` 接收状态。确认有效期 5 分钟。请按 `request_id` 幂等发货，并用 `api.points.spends()` 对账。处理函数失败时，已确认的付款仍然有效。

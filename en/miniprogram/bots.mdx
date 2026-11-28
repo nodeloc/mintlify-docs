@@ -1,196 +1,103 @@
 ---
-title: "Bots (service apps)"
-description: "Apps with no interface: installed in a node to help moderate, woken by site events, speaking under their own account, reaching approved outside services"
+title: "Bots"
+description: "Subscribe to Node events, install a bot, and run background jobs"
 ---
 
-An app with `surface: "service"` has no interface. It renders nothing and there is nothing to press — it is woken by site events or a schedule, and speaks under an account of its own. This is what greeting newcomers, answering the same question for the tenth time, opening a daily thread and helping with moderation are made of.
-
-## Where it is installed
-
-An ordinary app goes inside a post. A bot is installed against an **area**:
-
-| Installed against | Who may | What it can reach |
-|---|---|---|
-| One node | That node's **owner**, or anyone moderating it | That node and its subcategories, and nothing else |
-| The whole site | Admins only | The public site (private messages are always out of reach) |
-
-A node owner presses **Install** on the app's own page, picks their node, and fills in whatever it asked for:
+A bot uses `surface: "service"` and its own app account to respond to events or run scheduled work. Open **Manage → Bots** on the Node page to see available and installed bots. The Node owner, Node moderators, and site administrators can manage bots for the Node.
 
 <Frame>
-  <img src="/images/screenshots/miniprogram-install-node.png" alt="Installing from the app's own page: pick a node, then fill in what it asked for" />
+  <img src="/images/screenshots/en/miniprogram-node-apps.png" alt="Bot installations and activity in Node management" />
 </Frame>
 
-After that it is managed at [/apps/nodes](https://www.nodeloc.com/apps/nodes):
+## Installation and permissions
 
-<Frame>
-  <img src="/images/screenshots/miniprogram-node-apps.png" alt="One node's apps: what is at work, its settings and stop buttons, and the picker for adding another" />
+### Install a bot on a Node
+
+Under **Available to install**, review the app details and granted scopes. Fill in the bot's required settings, then select **Install on this node**. The fields shown here are defined by the example bot.
+
+<Frame caption="Permissions and settings for a bot available to install">
+  <img src="/images/screenshots/en/miniprogram-install-node.png" alt="Available bot card with permissions, settings fields, and the Install on this node button" />
 </Frame>
 
-## Its powers are that node's moderators' powers
+### Manage an installed bot
 
-A bot installed in a node has its account **added to that node's moderation group**.
+Under **Installed**, update the bot's parameters and select **Save settings**. You can also view its **Run log** or uninstall it. Uninstalling stops background execution and removes the bot's moderator role on the Node. The installation data is retained.
 
-That one line is the whole permission model. From there core's own category-scoped checks decide what it may do — it can act in that node exactly as far as that node's moderators can, and can do nothing at all in any other node. Not because of a check written for bots, but because it is not in anybody else's group.
+<Frame caption="Settings and run log for an installed bot">
+  <img src="/images/screenshots/en/miniprogram-node-settings.png" alt="Installed bot card with Save settings, Run log, and Uninstall buttons" />
+</Frame>
 
-<Warning>
-**A bot can never act on staff, or on anyone who moderates the node.** This is enforced by the platform rather than left to each author to remember. It also stops an app turning on itself, or on another app moderating the same node.
-</Warning>
+A site administrator can also install a bot site-wide. A site-wide bot runs as an ordinary app account. A Node bot runs as a moderator of that Node. Actions are subject to app scopes, site settings, and Node permissions.
 
-## What wakes it
+## Site events
 
-Declared in `triggers` in `app.json`:
+Subscribe using the `triggers` array in `app.json`. A Node bot receives events from its Node and child Nodes. An app embedded in a post receives events from that topic. A site-wide bot can receive events from across the site. Events caused by app accounts do not trigger other apps.
 
-| Event | When |
-|---|---|
-| `topic_created` | Somebody opened a topic |
-| `post_created` | Somebody replied |
-| `post_edited` | Somebody edited a post |
-| `post_liked` | Somebody liked a post |
-| `user_created` | A new member joined (only a site-wide install hears this — it belongs to no topic) |
-| `post_flagged` | Somebody raised a flag on a post |
-| `member_invited` | Somebody joined a node through a member's invite link (only installs on the node or the site hear this — it belongs to no topic) |
+| Event | When it occurs |
+| --- | --- |
+| `topic_created` | A member starts a topic, including its first post |
+| `post_created` | A member replies to a topic |
+| `post_edited`, `post_liked` | A member edits or likes a post |
+| `post_flagged` | A member reports a post |
+| `member_invited` | A member joins a Node through an invitation |
+| `user_created` | A new account registers, visible to site-wide bots |
 
-<Warning>
-**A topic's first post arrives as `topic_created`, never as `post_created`.** The two do not both fire for it. An app that wants opening posts *and* replies has to subscribe to both — subscribing to `post_created` alone silently misses every opening post on the forum, with nothing in the logs to say so.
-</Warning>
+`ctx.data` contains fields applicable to the event. For example, `user_id` identifies the actor, and post-related events also supply `topic_id` and `post_id`. With `post.read`, use `api.post.get(id)` and `api.topic.get(id)` to read the content involved in the call.
 
-`post_flagged` is the proper way in for an app that helps moderate: a member decided something was worth looking at, and the app is asked to help with what they raised rather than going looking on its own. Its payload separates **who flagged** from **who was flagged**.
+This example greets members whose welcome has yet to be recorded. Set `surface` to `service`, `kind` to `bot`, and `placement` to `many`. Subscribe to `topic_created` and request `kv`, `post.read`, and `post.write`.
 
-## Speaking, and acting
-
-| Effect | Scope | |
-|---|---|---|
-| `post.create` / `post.reply` | `post.write` | Privileged, granted per app by an admin |
-| `notify.user` | `notify` | Only the member whose action woke this run |
-| `flag.create` | `flag.create` | Raises a flag. A person settles it. |
-| `post.delete` / `post.recover` | `moderate.post` | Privileged |
-| `topic.close` / `topic.tag` | `moderate.topic` | Privileged |
-| `post.pin` / `post.unpin` | `moderate.topic` | Privileged; only the app's own posts |
-| `post.lock` / `post.unlock` | `moderate.topic` | Privileged; closes a branch to replies |
-| `user.mute` / `user.ban` | `moderate.user` | Privileged; for a while, in this node only |
-| `user.unmute` / `user.unban` | `moderate.user` | Privileged; only what the app itself applied |
-
-**Prefer `flag.create`.** It costs an ordinary scope because it ends with a person deciding; deleting costs a privileged one because it ends with somebody's post gone. An app that flags is most of the value of one that deletes, and it fails safe. Flags land in the review queue that node already has.
-
-`post.delete` refuses the opening post of a topic — that is closing somebody's whole thread through a door marked "post".
-
-Pinning reaches **only the app's own posts**, and only inside the node it is installed in. To say something that stays above the replies — a node's rules, a standing notice — use the `pin` option on `post.reply` rather than declaring a second `post.pin`:
-
-```js
-{ type: "post.reply", topic_id: 481, raw: "The rules here are…", pin: true }
-```
-
-**Why an option and not its own effect**: effects are all declared before any of them run, so a `post.pin` has no post id to name — the post it would pin does not exist until the `post.reply` in the same batch has run. "Say this, and keep it at the top" is one intention either way.
-
-A post that already exists can still be handled by id with `post.pin` / `post.unpin`.
-
-`post.reply` takes two more options that likewise reach **only the reply itself**: `lock: true` closes it to further replies, and `collapse: true` opens it folded to a one-line bar in the nested view, for the reader to unfold with a click — for something that should be there without being in the way. All three need `moderate.topic`, are recorded, and are undone by a one-shot revert.
-
-```js
-{ type: "post.reply", topic_id: 481, raw: "Welcome…", pin: true, lock: true, collapse: true }
-```
-
-`post.lock` closes a reply, and everything nested under it, to further replies; the rest of the topic carries on. Unlike pinning it is **not** limited to the app's own posts — bringing somebody else's argument to a halt is the entire use for it — so it sits with deleting: never staff, never another moderator of this node, and never a topic's opening post, which would close the whole topic through a door marked "reply".
-
-Locks go in the same ledger, and are lifted when an admin undoes what an app did.
-
-<Note>
-A batch of effects is all or nothing. So when the `pin` is refused — a site-wide install, with no node whose moderators the bot acts as — the reply is not posted either. You never end up with a notice that was meant to stay on top sitting somewhere in the replies.
-</Note>
-
-Everything is written to a ledger, so an admin can undo everything one app did in a single operation. Posting has a daily ceiling per app, and a second one per topic counted across every app, so two bots cannot fill a thread between them.
-
-## Holding a member back
-
-`user.mute` keeps a member from opening topics or replying in this node; `user.ban` also takes them out of the node's groups. Both need `moderate.user`, a scope of its own — acting on a person is a different thing from acting on a post, and an admin can grant one without the other.
-
-```js
-{ type: "user.mute", user_id: 4021, days: 7, reason: "Same link in a dozen topics" }
-{ type: "user.ban", user_id: 4021, days: 28 }
-{ type: "user.unmute", user_id: 4021 }
-```
-
-**A bot's restriction always runs out.** `days` must be 1, 3, 7 or 28, and there is no way to say "for good": a bug has to heal itself, and shutting somebody out of a node permanently is a decision a person makes and answers for. The member is told by private message, with the length and the reason.
-
-**Who cannot be held back:** staff, the node's owner, and its moderators. That last group includes the app's own account, so an app cannot mute another app working the same node, nor mute its way out of being switched off.
-
-`user.unmute` / `user.unban` lift only what **this app** applied. A moderator's decision is not an app's to undo, or the app becomes a way around the moderator. Every restriction is recorded, and an admin's one-shot revert lifts them all.
-
-## What it can read
-
-| Call | What | Scope |
-|---|---|---|
-| `api.post.get(id)` / `api.topic.get(id)` | The post and topic that woke it | `post.read` |
-| `api.post.recentByUser(id)` | That person's recent posts, within the bot's reach | `post.read` |
-| `api.kv.app.get(key)` | What the whole app knows, across every node it runs in | `kv.app` |
-
-All three answer **only for the people this invocation is about** — whoever acted, whoever wrote the post, whoever was reported. Asking after a stranger returns `null`, not an error.
-
-`api.kv.app` is worth a paragraph of its own. `kv.shared` belongs to **one install**: right for a leaderboard, useless for a list of judged accounts, which has to be the same in all fifty nodes an app runs in. `kv.app` is that list. It **cannot be enumerated**, because on a real site the area is a lookup table with tens of thousands of rows, and handing it over whole on every post would put that list in memory every time anybody writes anything.
-
-## Reaching outside
-
-The sandbox has no network and will not get one. To reach an outside service, a handler returns an `http.fetch` effect — the **site** makes the request, and the answer arrives as a separate `onFetch` invocation:
-
-```js
+```javascript
 export async function onTrigger(ctx, api) {
+  if (ctx.event !== "topic_created") return { effects: [] };
+
+  const post = await api.post.get(ctx.data.post_id);
+  if (!post) return { effects: [] };
+
+  const key = `welcomed:${post.user_id}`;
+  if (await api.kv.get(key)) return { effects: [] };
+
   return {
     effects: [
-      // Where to reply is written down now: the run that receives the answer
-      // is a different one and knows nothing about this one.
-      { type: "kv.set", key: "asked:weather", value: { topic_id: ctx.data.topic_id } },
-      {
-        type: "http.fetch",
-        request_id: "weather",
-        url: "https://api.example.com/now",
-        method: "GET",
-        headers: { authorization: `Bearer ${ctx.config.api_key}` },
-      },
-    ],
-  };
-}
-
-export async function onFetch(ctx, api) {
-  const asked = await api.kv.get(`asked:${ctx.request_id}`);
-  if (!ctx.ok || ctx.status !== 200) {
-    return { effects: [{ type: "kv.delete", key: `asked:${ctx.request_id}` }] };
-  }
-  // ctx.body holds the response
-}
-```
-
-The rules:
-
-- **https only**
-- Only **exact hostnames** a reviewer approved for this app, one at a time — no wildcards, no scheme, no path. Requested in `domains` in `app.json`.
-- The address is checked before connecting, so an approved hostname cannot be pointed at a private network
-- Redirects are not followed — where they lead was never reviewed
-- The response is capped, and requests have a timeout and a daily limit
-
-<Note>
-Credentials such as an API key belong in the **install's settings**, filled in by whoever installs it — never in the bundle a reviewer reads. See [app.json and readme](/en/miniprogram/manifest#settings-what-to-ask-at-install-time).
-</Note>
-
-## Working on a schedule
-
-A bot that only works on a schedule **must export `onInstall`**. `onSchedule` fires for a job that already exists, and a job only exists because an effect asked for one — so without registering the first `schedule.add` in `onInstall`, it never starts at all.
-
-```js
-export async function onInstall(ctx) {
-  return {
-    effects: [
-      { type: "schedule.add", job_key: "daily", in_seconds: 60, every_seconds: 86400 },
-    ],
+      { type: "kv.set", key, value: true },
+      { type: "post.reply", topic_id: ctx.data.topic_id, raw: `Welcome, @${post.username}. Thanks for starting a new topic!` }
+    ]
   };
 }
 ```
 
-`onInstall` runs again on every re-install and every playtest push, so what it does must be idempotent. `schedule.add` is: it is keyed by `job_key` and rewritten in place.
+## External requests
 
-## Building one
+Request the `http` scope and list the exact hostnames under `domains`. NodeLoc queues HTTPS requests for background execution. The site must enable external requests, and the hostname must be approved for the app or included in the site's allowlist. Handle the result in `onFetch`. A true `ctx.ok` means an HTTP response arrived. Use `ctx.status` to decide how to handle its body.
 
-```bash
-nodeloc-apps init my-bot --template bot
+## Scheduled jobs
+
+Declare a job with `schedule.add`. The `job_key` identifies it within the installation. Set the initial delay with `in_seconds`. The optional `every_seconds` must be at least 60 seconds. Use `schedule.cancel` with the same `job_key` to cancel it. Register jobs in `onInstall` and handle them in `onSchedule`.
+
+This example needs `schedule`, `http`, and `kv`. Replace `api.example.com` with your approved API hostname and list it under `domains`.
+
+```javascript
+export function onInstall() {
+  return {
+    effects: [{ type: "schedule.add", job_key: "check", in_seconds: 60, every_seconds: 3600 }]
+  };
+}
+
+export function onSchedule(ctx) {
+  if (ctx.job_key !== "check") return { effects: [] };
+  return {
+    effects: [{
+      type: "http.fetch",
+      request_id: "status",
+      method: "GET",
+      url: "https://api.example.com/status"
+    }]
+  };
+}
+
+export function onFetch(ctx) {
+  if (ctx.request_id !== "status") return { effects: [] };
+  return { effects: [{ type: "kv.set", key: "health", value: { ok: ctx.ok, status: ctx.status } }] };
+}
 ```
 
-In a playtest a bot hears **only about its own author's actions** — otherwise unreviewed code would see every post on the forum. `post.write` is validated in full and then thrown away: you can see what it would have posted, and it posts nothing.
+Use the [CLI playtest](/en/miniprogram/quickstart) to check the bundle and logs, then [publish to the directory](/en/miniprogram/publishing).

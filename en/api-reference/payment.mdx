@@ -1,618 +1,147 @@
 ---
-title: "Payment Integration"
-description: "Complete payment integration documentation to help you quickly integrate with the NodeLoc payment system"
+title: "Energy Planet payments"
+description: "Take NodeLoc Energy payments, reconcile orders, issue refunds, and integrate with Epay"
 ---
 
-## Quick start
-
-### Integration flow
-
-1. **Create a payment app** → get a Payment ID and Secret Key
-2. **User places an order** → call the initiate payment API
-3. **Redirect to payment** → the user logs in on NodeLoc and pays
-4. **Receive the callback** → the browser redirects to your callback URL
-5. **Query status** (optional) → actively query the payment result
-6. **Transfer to other users** (optional) → call the transfer API to send the applicant's points to a specified user
-
----
+Use the NodeLoc cashier to let customers pay for orders on your site in Energy. Choose the native API for a new integration or the compatibility API for existing Epay software. Send machine requests to the public site origin without a UI language prefix.
 
 ## Create a payment app
 
-### Visit the management page
+Open [Energy Planet](https://www.nodeloc.com/en/pay/apps) and create a payment app. Enter the display name for the cashier and a callback URL. You can also enter the website and a description. Site permissions determine who can apply. After approval, open the app details and use the credentials for your protocol:
 
-```text
-https://www.nodeloc.com/payment/applications
-```
+- **Native**: Use the app ID beginning with `pay_` and the native token. The token is shown when generated. Regenerating it invalidates the old one immediately.
+- **Epay**: Use the merchant ID, Epay address, and the signing key for your protocol. The exchange rate defines how much Energy one unit of the configured currency buys. You can edit the currency and the rate in the app settings.
 
-<Note>
-  Creating a payment app requires Silver member (TL1) or above, and new apps must be approved by an admin before use.
-</Note>
+<Frame>
+  <img src="/images/screenshots/en/payment-apps.png" alt="Blank form for creating an Energy payment app" />
+</Frame>
 
-### Fill in the app info
+## Native API
 
-| Field | Description | Example |
+These endpoints accept JSON or form fields. The `{id}` in the path is the app ID, such as `pay_example`. Send numbers as the same decimal strings that you sign to avoid mismatched representations.
+
+| Request | Signed fields | Result |
 | --- | --- | --- |
-| **App name** | Your website/store name | "My Online Store" |
-| **Website URL** | Your website homepage | `https://example.com` |
-| **Callback URL** | The URL that receives payment notifications | `https://example.com/payment/callback` |
-| **Description** | App description (optional) | "Online store payment integration" |
+| `POST /payment/pay/{id}/process` | `amount`, `description`, `order_id` | Amount is a positive integer in Energy. The last two fields may be empty. Returns `payment_url`, `transaction_id`, `status`, and `amount`. |
+| `POST /payment/query/{id}` | `transaction_id` | Read payment status, amount, fee, net settlement, timestamps, and `expired`. |
+| `POST /payment/refund/{id}` | `amount`, `transaction_id` | Full refunds only, on paid orders. Success returns `success: true` and `status: "refunded"`. |
+| `POST /payment/transfer/{id}` | `amount`, `order_id`, `to_user_id`, `to_username` | Send Energy from the app owner's balance to a user. Returns the transfer ID, amount, fee, and total deduction. |
 
-### Save your keys
+### Sign, create, and query orders
 
-After creation, the following will be displayed:
+Sort the specified field names and join the original `key=value` pairs with `&`. Keep empty values. Compute the lowercase hexadecimal SHA-256 digest of the app token. Use that **hex text** as the HMAC-SHA256 key. Take the lowercase hexadecimal HMAC and send it as `signature`. The signature field itself is excluded from the input.
 
-- **Payment ID**: `pay_xxxxxxxxxxxxxxxxxx`
-- **Secret Key**: `xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
+```javascript
+import { createHash, createHmac } from "node:crypto";
 
-<Warning>
-  The Secret Key is shown only once — save it immediately!
-</Warning>
+const base = process.env.NODELOC_ORIGIN ?? "https://www.nodeloc.com";
+const appId = process.env.NODELOC_PAYMENT_ID;
+const token = process.env.NODELOC_PAYMENT_TOKEN;
 
----
+export function nativeSignature(fields) {
+  const key = createHash("sha256").update(token, "utf8").digest("hex");
+  const payload = Object.keys(fields).sort()
+    .map(k => `${k}=${fields[k]}`).join("&");
+  return createHmac("sha256", key).update(payload, "utf8").digest("hex");
+}
 
-## Initiate payment
+async function nativePost(path, fields) {
+  const body = { ...fields, signature: nativeSignature(fields) };
+  const response = await fetch(new URL(path, base), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error(`Payment API HTTP ${response.status}`);
+  return response.json();
+}
 
-### API endpoint
+export function createOrder(orderId, energy, description = "") {
+  return nativePost(`/payment/pay/${encodeURIComponent(appId)}/process`, {
+    amount: String(energy), description, order_id: orderId,
+  });
+}
 
-```text
-POST https://www.nodeloc.com/payment/pay/:payment_id/process
+export function queryOrder(transactionId) {
+  return nativePost(`/payment/query/${encodeURIComponent(appId)}`, {
+    transaction_id: transactionId,
+  });
+}
 ```
 
-### Request parameters
-
-| Parameter | Type | Required | Description |
-| --- | --- | --- | --- |
-| `amount` | Integer | Yes | Payment amount (points) |
-| `description` | String | Yes | Transaction description |
-| `order_id` | String | Yes | Your order number (unique identifier) |
-| `signature` | String | Yes | HMAC-SHA256 signature |
-
-### Signature algorithm
-
-1. **Prepare the parameters**: `amount`, `description`, `order_id`
-2. **Sort by key name**: arrange the parameters in alphabetical order
-3. **Build the string**: in the format `key1=value1&key2=value2&key3=value3`
-4. **Compute the key**: `token_hash = SHA256(your_token)`  // your token is in the `tk_xxx` format
-5. **Generate the signature**: `signature = HMAC-SHA256(token_hash, param_string)`
-
-**Important**:
-
-- `your_token` is the token obtained when the app was created (format: `tk_xxx...`)
-- `token_hash` is the SHA256 hash of the token (64-character hex string)
-- **Do not use the token directly as the HMAC key!**
-
-**Signature parameter example**:
-
-```text
-amount=100&description=Purchase VIP membership&order_id=order_20251008_001
-```
-
-### Response data
-
-On success:
+A successful create response looks like this:
 
 ```json
 {
-  "payment_url": "https://www.nodeloc.com/payment/pay/txn_xxx",
-  "transaction_id": "txn_xxx",
+  "payment_url": "https://www.nodeloc.com/payment/pay/txn_example",
+  "transaction_id": "txn_example",
   "status": "pending",
-  "amount": 100
+  "amount": 30
 }
 ```
 
-### Redirect to payment
+Save the `transaction_id` and send the payer to `payment_url`. An order expires 30 minutes after creation. While an order is pending and unexpired, retrying with the same merchant `order_id` returns the original order. An already-paid order returns HTTP 409. Use a unique merchant order ID for each purchase.
 
-Redirect the user to the `payment_url` in the response. The user will:
+### Confirm payment, refund, and transfer
 
-1. Be automatically redirected to the login page (if not logged in)
-2. Return to the payment page after logging in
-3. Confirm the order and complete payment
-4. Be redirected to your callback URL after a successful payment
+For a native payment, the **browser** takes the payer back to your callback URL with signed fields: `transaction_id`, `external_reference`, `amount`, `platform_fee`, `merchant_points`, `status`, `paid_at`, and `signature`. Verify the first seven fields, retaining empty values. The payer may close the page. Query the order server-side, confirm `status` is `completed`, check the order reference and amount, then fulfill idempotently. A fully refunded order has status `refunded`.
 
----
+A refund must match the full original amount. The payer gets the full Energy amount back, the app owner returns the net settlement, and the platform returns its fee. Repeating a refund does not credit the payer twice.
 
-## Handle the callback
+Transfers require a user ID and username that refer to the same recipient. An app owner cannot transfer to themselves. The owner's normal transfer limits and fees apply, and the fee is charged in addition to the amount. Retry a successful transfer with the same `order_id` and recipient data to avoid another debit.
 
-### Callback method
+## Epay compatibility API
 
-<Warning>
-  **Important**: this is a browser GET redirect, not a server POST request!
-</Warning>
+`money` is the amount in the app's configured currency. The platform converts it to Energy at the app exchange rate. Pass `pid`, `out_trade_no`, `money`, and `notify_url` to create an order. Normally you also pass the product `name` and browser `return_url`. Optional fields include `type` and merchant metadata `param`. Use a public HTTPS notification URL.
 
-After a successful payment, the user's browser redirects to the callback URL you configured, with all parameters passed as a query string.
-
-### Callback parameters (URL query parameters)
-
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `transaction_id` | String | Transaction ID |
-| `external_reference` | String | Your order number (i.e. `order_id`) |
-| `amount` | Integer | Payment amount (points) |
-| `platform_fee` | Integer | Platform fee (points) |
-| `merchant_points` | Integer | Points actually received by the merchant |
-| `status` | String | Transaction status (`completed`) |
-| `paid_at` | DateTime | Payment time (ISO 8601) |
-| `signature` | String | Callback signature (for verification) |
-
-### Callback URL example
-
-```text
-https://example.com/payment/callback?
-  transaction_id=txn_xxx&
-  external_reference=order_123&
-  amount=100&
-  platform_fee=5&
-  merchant_points=95&
-  status=completed&
-  paid_at=2025-10-08T12:00:00Z&
-  signature=abc123...
-```
-
-### Verify the signature
-
-<Warning>
-  **You must verify the signature** to prevent forged requests!
-</Warning>
-
-Verification steps:
-
-1. **Extract the signature parameter**: get `signature` from the URL
-2. **Extract the other parameters**: all parameters except `signature` itself
-3. **Sort by key name**: arrange in alphabetical order
-4. **Build the string**: in the format `key1=value1&key2=value2...`
-5. **Compute the signature**: `HMAC-SHA256(token_hash, param_string)`, where `token_hash = SHA256(your_token)`, same as initiating payment
-6. **Compare signatures**: the computed signature must exactly match the received one
-
-**Signature parameter example**:
-
-```text
-amount=100&external_reference=order_123&merchant_points=95&paid_at=2025-10-08T12:00:00Z&platform_fee=5&status=completed&transaction_id=txn_xxx
-```
-
-### Process the order
-
-After the signature verifies:
-
-- ✅ **Check idempotency**: make sure the order hasn't already been processed
-- ✅ **Verify the amount**: confirm `amount` matches the order amount
-- ✅ **Update the order status**: mark it as paid
-- ✅ **Execute business logic**: deliver goods, activate services, etc.
-- ✅ **Show a confirmation page**: display a payment success message to the user
-
----
-
-## Query status
-
-If the callback fails or you need to actively confirm a payment status, use the query API.
-
-### API endpoint
-
-```text
-POST https://www.nodeloc.com/payment/query/:payment_id
-```
-
-### Request parameters
-
-| Parameter | Type | Required | Description |
-| --- | --- | --- | --- |
-| `transaction_id` | String | Yes | Transaction ID |
-| `signature` | String | Yes | HMAC-SHA256 signature |
-
-### Signature algorithm
-
-Same as initiating payment:
-
-1. Parameters: `transaction_id`
-2. Build the string: `transaction_id=txn_xxx`
-3. Signature: `HMAC-SHA256(token_hash, param_string)`, where `token_hash = SHA256(your_token)`
-
-### Response data
-
-```json
-{
-  "transaction_id": "txn_xxx",
-  "status": "completed",
-  "amount": 100,
-  "platform_fee": 5,
-  "merchant_points": 95,
-  "description": "Purchase VIP membership",
-  "external_reference": "order_123",
-  "created_at": "2025-10-08T12:00:00Z",
-  "updated_at": "2025-10-08T12:05:00Z",
-  "paid_at": "2025-10-08T12:05:00Z",
-  "expires_at": "2025-10-08T12:30:00Z",
-  "expired": false,
-  "error_message": null
-}
-```
-
-### Transaction statuses
-
-| Status | Description |
+| Request | Use |
 | --- | --- |
-| `pending` | Waiting for the user to pay |
-| `processing` | Payment being processed |
-| `completed` | Payment successful |
-| `failed` | Payment failed |
-| `cancelled` | Cancelled |
-| `refunded` | Refunded |
+| `GET /payment/api/pay/submit`, `POST /payment/api/pay/submit` | Submit from the browser and redirect to the cashier. |
+| `POST /payment/api/pay/create` | Create from your server. Success returns `code: 0` and the cashier URL in `pay_info`. |
+| `POST /payment/api/pay/query` | Query by `trade_no` or `out_trade_no`. Status `1` means paid, `2` refunded, and `0` another state. |
+| `POST /payment/api/pay/refund` | Full refund. Send the order reference and original `money`. |
+| `POST /payment/api/pay/close` | Close a pending order by reference. |
+| `POST /payment/api/merchant/info` | Retrieve merchant information. |
+| `GET /payment/api/submit.php`, `POST /payment/api/submit.php` | Browser entry point for legacy integrations. |
+| `POST /payment/api/mapi.php` | Legacy API create. Success is `code: 1`, with the cashier URL in `payurl`. |
+| `GET /payment/api/api.php`, `POST /payment/api/api.php` | Legacy merchant and order queries, order list, and refund. Configure according to the plugin. |
 
-### Recommended use cases
+### RSA (V2) and MD5 (legacy)
 
-- Scheduled jobs checking the status of unpaid orders
-- Users actively querying order status
-- A fallback after callback failure
+Sign an RSA request with the merchant private key corresponding to the registered public key. The app owner can generate a key pair with the authenticated management endpoint `POST /api/v1/pay/apps/{id}/keypair`, using the numeric app ID. The private key is returned once. Use the platform public key to verify responses and notifications. Include a Unix-seconds `timestamp` and `sign_type=RSA`. Sort the fields, omit empty values and `sign` and `sign_type`, then sign the unencoded field string with SHA256withRSA (PKCS#1 v1.5). Encode the result in Base64.
 
----
+```javascript
+import { sign, verify } from "node:crypto";
 
-## Refund
+function epayContent(fields) {
+  return Object.keys(fields).sort()
+    .filter(k => k !== "sign" && k !== "sign_type" &&
+      fields[k] != null && !/^[\p{White_Space}]*$/u.test(String(fields[k])))
+    .map(k => `${k}=${fields[k]}`).join("&");
+}
 
-Refund a paid order **in full** to the payer: the payer gets back every point they paid, and the payment app's applicant returns what they actually received (`merchant_points`). The platform fee is not charged back to the merchant.
+export function signEpay(fields, merchantPrivateKey) {
+  const params = {
+    ...fields,
+    timestamp: String(Math.floor(Date.now() / 1000)),
+    sign_type: "RSA",
+  };
+  const signature = sign("RSA-SHA256", Buffer.from(epayContent(params)),
+    merchantPrivateKey).toString("base64");
+  return { ...params, sign: signature };
+}
 
-### API endpoint
-
-```text
-POST https://www.nodeloc.com/payment/refund/:payment_id
-```
-
-### Request parameters
-
-| Parameter | Type | Required | Description |
-| --- | --- | --- | --- |
-| `transaction_id` | String | Yes | ID of the transaction to refund |
-| `amount` | Integer | Yes | Points to refund; must equal the order amount (full refunds only) |
-| `signature` | String | Yes | HMAC-SHA256 signature |
-
-### Signature algorithm
-
-1. Parameters: `amount`, `transaction_id`
-2. Build the string: `amount=100&transaction_id=txn_xxx`
-3. Signature: `HMAC-SHA256(token_hash, param_string)`, where `token_hash = SHA256(your_token)`
-
-### Response data
-
-On success (`200 OK`):
-
-```json
-{
-  "success": true,
-  "transaction_id": "txn_xxx",
-  "external_reference": "order_123",
-  "status": "refunded",
-  "amount": 100,
-  "merchant_points": 95
+export function verifyEpay(fields, platformPublicKey) {
+  if (fields.sign_type !== "RSA" || typeof fields.sign !== "string") {
+    return false;
+  }
+  return verify("RSA-SHA256", Buffer.from(epayContent(fields)),
+    platformPublicKey, Buffer.from(fields.sign, "base64"));
 }
 ```
 
-On failure (`400` / `401`):
+Legacy MD5 uses the same parameter string. Append the merchant secret directly, compute the lowercase hexadecimal MD5 digest, and send it with `sign_type=MD5`. Keep the secret on your server. V2 success is `code: 0`, while legacy `mapi.php` success is `code: 1`. Check the result according to the endpoint you called.
 
-```json
-{
-  "success": false,
-  "error": "Transaction is not paid"
-}
-```
+### Asynchronous payment notifications
 
-- Calling it again for an order that is already refunded returns success without refunding twice, so retries are safe.
-- `Only full refunds are supported`: `amount` does not match the order amount.
-- `Transaction is not paid`: the order has not been paid.
-- If the applicant does not have enough points to return `merchant_points`, the refund fails and the order is left unchanged.
-
----
-
-## User transfer
-
-Transfer points from the **current payment app's applicant** to a specified NodeLoc user. Commonly used for external sites distributing rewards, prize draws, commission payouts, and similar scenarios.
-
-<Warning>
-  **The sender is fixed as the user who applied for the Payment app** — you cannot transfer other people's points. Make sure the applicant's account holds enough points (including the fee).
-</Warning>
-
-### API endpoint
-
-```text
-POST https://www.nodeloc.com/payment/transfer/:payment_id
-```
-
-### Request parameters
-
-| Parameter | Type | Required | Description |
-| --- | --- | --- | --- |
-| `to_user_id` | Integer | Yes | Recipient's NodeLoc user ID |
-| `to_username` | String | Yes | Recipient's NodeLoc username (must belong to the same user as `to_user_id`) |
-| `amount` | Integer | Yes | Number of points to transfer (excluding the fee) |
-| `order_id` | String | Yes | Your order number (for idempotency; uniquely identifies this transfer) |
-| `signature` | String | Yes | HMAC-SHA256 signature |
-
-<Warning>
-  Because user identity exists outside NodeLoc, **`to_user_id` and `to_username` must both be correct and point to the same user**; otherwise the request is rejected (this prevents transfers to the wrong account due to username changes or typos).
-</Warning>
-
-### Fee rules
-
-The fee is calculated automatically based on the **applicant's trust level (Trust Level)**, with rates following the `discourse-points-service` settings:
-
-| Trust level | Site setting | Default rate |
-| --- | --- | --- |
-| TL0 | `points_transfer_fee_rate_tl0` | 10.0% |
-| TL1 | `points_transfer_fee_rate_tl1` | 5.0% |
-| TL2 | `points_transfer_fee_rate_tl2` | 2.0% |
-| TL3 | `points_transfer_fee_rate_tl3` | 1.0% |
-| TL4 | `points_transfer_fee_rate_tl4` | 0.5% |
-
-The TL-specific `points_transfer_min_amount_tl{0..4}` / `points_transfer_max_amount_tl{0..4}` limits also apply.
-
-Formula:
-
-```text
-fee             = round(amount * fee_rate / 100)
-total_deduction = amount + fee     // deducted from the applicant
-recipient_gets  = amount           // received by the recipient
-```
-
-### Signature algorithm
-
-1. **Prepare the parameters**: `to_user_id`, `to_username`, `amount`, `order_id`
-2. **Sort by key name in alphabetical order**
-3. **Build the string**: `key1=value1&key2=value2&...`
-4. **Compute the signature**: `HMAC-SHA256(token_hash, param_string)`
-   - `token_hash = SHA256(your_token)`, same as initiating payment
-
-**Signature parameter example**:
-
-```text
-amount=100&order_id=transfer_20260425_001&to_user_id=123&to_username=alice
-```
-
-### Idempotency
-
-- Transfers with the same `payment_id` + `order_id` are treated as the **same transfer**.
-- If the order is already `completed`, the original result is returned directly (no double charge).
-- If the order exists but its status is not `completed`, the request is rejected.
-
-### Response data
-
-On success (`200 OK`):
-
-```json
-{
-  "success": true,
-  "transaction_id": "txn_xxx",
-  "order_id": "transfer_20260425_001",
-  "status": "completed",
-  "amount": 100,
-  "fee": 5,
-  "total_deduction": 105,
-  "from_user_id": 42,
-  "from_username": "merchant_owner",
-  "to_user_id": 123,
-  "to_username": "alice",
-  "paid_at": "2026-04-25T12:15:00Z"
-}
-```
-
-On failure (`400` / `401`):
-
-```json
-{
-  "success": false,
-  "error": "Receiver id and username do not match"
-}
-```
-
-### Common errors
-
-| Error message | Description |
-| --- | --- |
-| `Invalid signature` | Signature error; regenerate it following the signature algorithm |
-| `Invalid amount` | `amount` must be an integer greater than 0 |
-| `Receiver id and username do not match` | `to_user_id` and `to_username` do not match |
-| `Cannot transfer to yourself` | The recipient cannot be the applicant |
-| `Amount below minimum limit (X)` | Below the minimum limit for that TL |
-| `Amount exceeds maximum limit (X)` | Above the maximum limit for that TL |
-| `Insufficient balance (need X, have Y)` | Balance too low to cover `amount + fee` |
-| `Transfer feature is disabled` | The site has disabled the transfer feature |
-| `Order already exists with status ...` | The same `order_id` already exists and is not completed |
-
-### Recommended use cases
-
-- External sites distributing rewards to NodeLoc users
-- Prize draws and event payouts
-- Commission and revenue-share settlement
-- Returning points to a specified user after acquiring them
-
----
-
-## Security recommendations
-
-### 1. Protect your keys
-
-- ❌ Don't hardcode them in code
-- ✅ Use environment variables or a key management service
-
-### 2. Use HTTPS
-
-- ✅ Production environments must use HTTPS
-- ✅ The callback URL must be an HTTPS address
-
-### 3. Verify signatures
-
-- ✅ Verify the signature on all callback requests
-- ✅ Reject requests when the signature doesn't match
-
-### 4. Prevent duplicate processing
-
-- ✅ Check order status to prevent duplicate processing
-- ✅ Use a unique `order_id` for transfers to guarantee idempotency
-- ✅ Use database transactions to ensure atomicity
-
-### 5. Verify amounts
-
-- ✅ Verify that the callback amount matches the order amount
-- ✅ Log and raise an alert when amounts don't match
-
-### 6. Verify the recipient
-
-- ✅ Before transferring, confirm that `to_user_id` and `to_username` come from a trusted source
-- ✅ Never transfer based on username alone — always validate the ID as well
-
-### 7. Logging
-
-- ✅ Log all payment/transfer-related operations
-- ✅ Log all callback requests (including those that fail signature verification)
-
----
-
-## FAQ
-
-<AccordionGroup>
-  <Accordion title="Q: Signature verification fails?">
-    Check the following:
-
-    1. Are the parameters sorted by key name in alphabetical order?
-    2. Is the parameter string in the `key=value&key=value` format?
-    3. Is the Secret Key correct?
-    4. Did you exclude the `signature` parameter itself when verifying?
-    5. Is the character encoding consistent (UTF-8)?
-  </Accordion>
-
-  <Accordion title="Q: Callback not received?">
-    Possible causes:
-
-    1. The callback URL is configured incorrectly
-    2. The user closed the browser window
-    3. A network issue caused the redirect to fail
-
-    **Solution**: use the query API to periodically check order status
-  </Accordion>
-
-  <Accordion title="Q: How do I test?">
-    Testing in a development environment:
-
-    1. Use a tool like ngrok to expose your local server
-    2. Create a test app on NodeLoc
-    3. Set the callback URL to the ngrok address
-    4. Create small-amount orders for testing
-  </Accordion>
-
-  <Accordion title="Q: Are refunds supported?">
-    Yes, full refunds. Call the [refund API](#refund); no need to contact an admin.
-  </Accordion>
-
-  <Accordion title="Q: Do orders expire?">
-    Yes. Orders expire automatically after 30 minutes if unpaid.
-  </Accordion>
-
-  <Accordion title="Q: Can I transfer to any user?">
-    Yes, as long as the `to_user_id` and `to_username` you provide are both correct and point to the same NodeLoc user. The sender is fixed as the user who applied for the Payment app — you cannot use this API to transfer other people's points.
-  </Accordion>
-
-  <Accordion title="Q: What is the transfer fee?">
-    The fee is calculated based on the applicant's current trust level (TL0–TL4), corresponding to the site settings `points_transfer_fee_rate_tl0` through `points_transfer_fee_rate_tl4`. The applicant is charged `amount + fee`; the recipient receives `amount`.
-  </Accordion>
-</AccordionGroup>
-
----
-
-## API reference
-
-### Initiate payment
-
-- **URL**: `POST /payment/pay/:payment_id/process`
-- **Authentication**: signature verification
-- **Request**: `amount`, `description`, `order_id`, `signature`
-- **Response**: `payment_url`, `transaction_id`, `status`, `amount`
-
-### Query status
-
-- **URL**: `POST /payment/query/:payment_id`
-- **Authentication**: signature verification
-- **Request**: `transaction_id`, `signature`
-- **Response**: full transaction info (see above)
-
-### Refund
-
-- **URL**: `POST /payment/refund/:payment_id`
-- **Authentication**: signature verification
-- **Request**: `transaction_id`, `amount`, `signature`
-- **Response**: `success`, `transaction_id`, `external_reference`, `status`, `amount`, `merchant_points`
-
-### User transfer
-
-- **URL**: `POST /payment/transfer/:payment_id`
-- **Authentication**: signature verification
-- **Sender**: fixed as the Payment app applicant
-- **Request**: `to_user_id`, `to_username`, `amount`, `order_id`, `signature`
-- **Response**: `transaction_id`, `order_id`, `status`, `amount`, `fee`, `total_deduction`, `from_user_id`, `from_username`, `to_user_id`, `to_username`, `paid_at`
-
-### Payment callback
-
-- **Method**: browser GET redirect
-- **URL**: the `callback_url` you configured
-- **Authentication**: signature verification
-- **Parameters**: `transaction_id`, `external_reference`, `amount`, `platform_fee`, `merchant_points`, `status`, `paid_at`, `signature`
-
-## EPay-compatible API (V2, RSA signatures)
-
-If your system already integrates with an [EPay (易支付)](https://p.ma3fu.com/doc/index.html) gateway, there is no need to rewrite it against the HMAC API above: NodeLoc serves the **EPay V2 protocol** directly — swap the gateway URL for NodeLoc and the currency becomes points. Anything that supports EPay (shops, card sellers, WHMCS modules, …) works as is.
-
-### Integration parameters
-
-| EPay setting | Value |
-| --- | --- |
-| Gateway URL | `https://www.nodeloc.com/payment/api` (the "EPay gateway URL" on the app card) |
-| Merchant ID `pid` | the numeric "Merchant ID (EPay pid)" on the app card |
-| Merchant private key | click "Generate RSA key pair" on the app card — the private key is shown once; or make your own pair and paste the public key into "Merchant RSA public key" |
-| Platform public key | the "Platform RSA public key" on the app card, for verifying NodeLoc's responses and callbacks |
-| Exchange rate | set when creating the app: how many points one unit of your currency buys (default 1 CNY = 100 points). `money` on the API is converted at this rate |
-| Sign type | `RSA` (SHA256WithRSA) |
-
-Signing follows EPay exactly: take every non-empty parameter except `sign` and `sign_type`, sort by name in ASCII order, join as `k1=v1&k2=v2`, sign with the merchant private key (SHA256WithRSA) and base64-encode. NodeLoc signs its responses and callbacks the same way with the platform private key; verify them with the platform public key. Every request carries a 10-digit `timestamp` in seconds; more than 5 minutes of drift is refused.
-
-### Endpoints
-
-| Endpoint | URL | Notes |
-| --- | --- | --- |
-| Page-jump payment | `GET/POST /payment/api/pay/submit` | form redirect; the buyer lands on the NodeLoc pay page |
-| Unified order | `POST /payment/api/pay/create` | returns `pay_type: "jump"` with the pay page as `pay_info` |
-| Order query | `POST /payment/api/pay/query` | either `trade_no` or `out_trade_no` |
-| Refund | `POST /payment/api/pay/refund` | **full** refunds only; `money` must equal the order amount |
-| Close order | `POST /payment/api/pay/close` | closes an unpaid order |
-| Merchant info | `POST /payment/api/merchant/info` | balance (points), today's/yesterday's order counts and takings |
-
-Parameter and response names match the EPay documentation, with these differences:
-
-- `money` is an amount in **your currency** (say `"9.90"`); NodeLoc converts it to points at the app's rate (at the default 100 points per unit, 9.90 becomes 990 points), rounded to a whole number, and refuses anything under one point. Callbacks and queries echo the `money` you sent; the balance and takings in merchant info are converted back the same way. The platform fee comes out of the points the merchant receives.
-- `type` is echoed back as sent (`alipay`, `wxpay` or empty); `method` and `device` are ignored and `pay_type` is always `jump`.
-- Re-creating the same `out_trade_no` returns the same `trade_no`; creating one that is already paid answers `code: 1`.
-- `buyer` in a query is the paying user's NodeLoc username.
-
-### V1 legacy API (MD5 signatures)
-
-Many programs (card sellers, shops, WHMCS gateway modules, …) speak EPay **V1**: `submit.php` / `mapi.php` / `api.php`, signed with the merchant KEY by MD5 and without timestamps. NodeLoc serves that too, at the same gateway URL `https://www.nodeloc.com/payment/api`; the key is the "Merchant KEY (EPay V1 / MD5)" on the app card and can be reset at any time.
-
-| Endpoint | URL | Notes |
-| --- | --- | --- |
-| Page-jump payment | `GET/POST /payment/api/submit.php` | `pid`, `type` (optional), `out_trade_no`, `notify_url`, `return_url`, `name`, `money`, `param`, `sign`, `sign_type=MD5` |
-| API payment | `POST /payment/api/mapi.php` | answers `{ code: 1, trade_no, payurl }`; send the buyer to `payurl` |
-| Single order | `GET /payment/api/api.php?act=order&pid=&key=&out_trade_no=` | or `trade_no`; `status` 1 means paid |
-| Order list | `GET /payment/api/api.php?act=orders&pid=&key=` | `limit` (≤50), `page` |
-| Merchant info | `GET /payment/api/api.php?act=query&pid=&key=` | balance converted to currency at the app's rate |
-| Refund | `POST /payment/api/api.php?act=refund` | `pid`, `key`, `trade_no`/`out_trade_no`, `money` (the full amount); as in V1, success is `code: 0` |
-
-MD5 signing: drop `sign`, `sign_type` and empty values, sort the rest by name in ASCII order, join as `a=b&c=d` (values not URL-encoded), append the merchant key and take the lowercase MD5. Notify and return callbacks for V1 orders carry `pid`, `trade_no`, `out_trade_no`, `type`, `name`, `money`, `trade_status`, `param`, `sign`, `sign_type=MD5`, signed the same way; answer the notify with `success`.
-
-One application can use V1 and V2 side by side: a request with `sign_type=RSA` is verified as V2, anything else as V1 MD5.
-
-### Payment notification
-
-Once the buyer has paid:
-
-1. **Asynchronous notify**: NodeLoc sends a GET to your `notify_url` with `pid`, `trade_no`, `out_trade_no`, `api_trade_no`, `type`, `trade_status=TRADE_SUCCESS`, `addtime`, `endtime`, `name`, `money`, `param`, `buyer`, `timestamp`, `sign`, `sign_type`. After verifying the signature your server must answer with the string `success`; otherwise NodeLoc retries after 1 minute, 5 minutes, 30 minutes, 2 hours and 12 hours.
-2. **Synchronous return**: the buyer's browser is sent back to `return_url` with the same parameters.
-
-Always verify `sign` and check that `trade_status` is `TRADE_SUCCESS`; fields may be added to callbacks in future, so include every non-empty parameter when verifying.
-
----
-
-**Happy integrating!** 🚀
+For Epay payments, NodeLoc sends a signed GET request to `notify_url`. Verify the signature, merchant ID, `out_trade_no`, `trade_no`, `money`, and `trade_status=TRADE_SUCCESS`. Update your order idempotently, then acknowledge with the plain text `success` and HTTP 2xx. If delivery is not acknowledged, NodeLoc retries up to five times. Use the browser's `return_url` to display the result, with server-side queries for reconciliation.

@@ -1,96 +1,43 @@
 ---
-title: "审核与发布"
-description: "提交审核的流程、审核员能看到什么、投放进帖子、配额限制与常见错误排查"
+title: "提交版本与发布应用"
+description: "把试玩版本发布到应用目录，管理安装和版本更新"
 ---
 
-## 提交审核
+## 提交版本
 
-```bash
-nodeloc-apps upload --note "说清这版改了什么"
+1. 在[应用开发页](https://www.nodeloc.com/apps/authoring)创建应用。用**试玩**检查界面、配置和运行情况。也可以运行 CLI 的 `nodeloc-apps playtest`，详见[快速开始](/miniprogram/quickstart)。
+2. 选择**提交新版本**并填写改动说明，或运行 `nodeloc-apps upload --note "修正计数显示"`。提交成功的版本会立即自动通过，并获得所申请的普通权限。网页界面、发帖、管理操作和向用户收取能量等特权由工作人员授权。新增外部主机名也须获得授权，或已在站点允许列表中。
+3. 首次提交成功后，由作者选择**发布到目录**。应用随后出现在[应用目录](https://www.nodeloc.com/apps)，也可以通过 `/apps/my-counter` 这类详情页地址访问。
+
+试玩时，应用的发帖、管理操作和收取能量等特权在演练模式下校验。私人试玩数据与正式安装分开。
+
+## 嵌入帖子
+
+发布后，有界面的小程序可以嵌入帖子。开发者可在有登录会话的同源请求中，向 `POST /apps/installs` 发送 JSON。将示例标识和帖子 ID 替换为实际值，`post_id` 是帖子 ID。
+
+```json
+{ "slug": "my-counter", "post_id": 123 }
 ```
 
-- 一个小程序同时**只能有一个待审版本**。
-- 审核员看到的是代码 diff、`readme.md`、你申请的权限，以及**超出当前已授权范围的部分（高亮）**。
-- **批准和授权是两件事**：审核员可以放行代码而不扩大权限。所以只申请真正需要的 scope——多要会让审核变慢。
-- 驳回一定附理由，你会收到通知。
+成功时返回 HTTP `201` 和 `install` 对象。服务端会把对应的嵌入标记加到帖子原文。如果安装已经存在，请求会将它更新到最新通过的版本。普通成员只能在自己有权编辑的本人帖子中安装 `many` 型应用。全站单实例的 `single` 应用还要求调用者为应用作者或有应用管理权限的工作人员。
 
-## 投放进帖子
+## 安装到节点
 
-审核通过后，打开小程序详情页 `/apps/<slug>`，贴上你自己帖子的链接（或帖子编号），一键完成——嵌入标签会自动写进帖子，不用手工复制。
+发布 `surface: "service"` 的版本后，节点管理者可在**管理 → 机器人**找到应用，填写安装设置并启用。详见[机器人](/miniprogram/bots#安装与权限)。
 
-<Note>
-`placement` 为 `many` 的小程序，任何成员都可以把它放进自己的帖子；`single` 只有作者和 staff 能投放。
-</Note>
+## 更新与下架
 
-**升级到最新已批准版本**的方式：在原帖上再投放一次。
+- 新版本审核通过后，兼容的现有安装自动升级，保留安装的数据与配置。
+- 在[清单](/miniprogram/manifest)中设定 `pin_installs: true`，可以让已经嵌入的帖子保留旧版。新安装和机器人仍使用最新版本。对同帖重复调用嵌入接口会更新该安装。
+- 应用发布后可以**下架**，已有安装停止运行，数据会保留。选择**重新上架**即可恢复运行。
+- 在应用开发页打开**运行日志**查看调用结果和错误码；CLI 可运行 `nodeloc-apps logs --limit 50`。节点管理者可另在**机器人**页查看本节点的**运行记录**。
 
-## 装到节点
+## 默认限额
 
-没有界面的[机器人](/miniprogram/bots)不进帖子，而是装到一个范围上。**节点主可以自己把它装进自己的节点**——在小程序详情页点「安装」，选节点，填好它声明的设置。装到全站则是管理员的事。
-
-装好之后在 [/apps/nodes](https://www.nodeloc.com/apps/nodes) 管理：改设置、停用。停用只是让它闭嘴，它存下来的东西还在。
-
-设置表单的字段由小程序自己声明，不是一个让你手写 JSON 的框：
-
-<Frame>
-  <img src="/images/screenshots/miniprogram-node-settings.png" alt="展开的设置表单，字段由应用自己声明" />
-</Frame>
-
-## 配额与限制
-
-|  | 上限 |
-|---|---|
-| 打包后的代码 | 512 KB |
-| `readme.md` | 64 KB |
-| blocks 树 | 500 个节点 / 32 层嵌套 / 256 KB |
-| 单次调用耗时 | 站点配置，默认 3 秒 |
-
-## 常见问题
-
-<AccordionGroup>
-  <Accordion title="这个 app 已经有一个待审版本">
-    等审核结果，或让审核员先驳回。
-  </Accordion>
-  <Accordion title="沙箱里 fetch 失败">
-    沙箱没有网络，这是设计，将来也不会变。要访问外部服务，返回一个 `http.fetch` effect，由站点代为请求，结果作为一次单独的 `onFetch` 调用送回来。见[机器人](/miniprogram/bots#访问外部服务)。
-  </Accordion>
-  <Accordion title="E_HTTP_DOMAIN_DENIED">
-    那个主机不在这个小程序已批准的域名列表里。在 `app.json` 的 `domains` 里申请，重新提交审核。只能写精确主机名，不能用通配符、协议或路径。
-  </Accordion>
-  <Accordion title="E_SCOPE_UNAVAILABLE">
-    站点把这项能力整个关掉了，跟你的小程序被批准了什么无关，找管理员。
-  </Accordion>
-  <Accordion title="E_MOD_UNAVAILABLE">
-    站点把这项能力整个关掉了（比如置顶或关闭回复的开关没开），跟机器人有没有权限无关——没有权限可拿。找管理员。
-  </Accordion>
-  <Accordion title="E_MOD_OUT_OF_SCOPE / E_MOD_DENIED / E_MOD_PROTECTED">
-    分别是：动到了安装范围之外、机器人账号本身在那里没有权限、以及对象是 staff 或本节点的版主（这条永远拒绝）。
-  </Accordion>
-  <Accordion title="E_POST_QUOTA / E_POST_TOPIC_QUOTA">
-    这个小程序今天的发帖额度用完了，或者这个主题今天的机器人发帖额度用完了（后者跨所有小程序合计）。
-  </Accordion>
-  <Accordion title="机器人装上了但一直不动">
-    只靠定时任务干活的机器人必须导出 `onInstall` 并在里面注册第一个 `schedule.add`，否则 `onSchedule` 永远不会被触发。另外确认订阅的事件对得上：主题的首帖只发 `topic_created`，不发 `post_created`。
-  </Accordion>
-  <Accordion title="Not signed in. Run nodeloc-apps login first.">
-    没登录，或换了机器。跑一次 `nodeloc-apps login`。
-  </Accordion>
-  <Accordion title="E_SCOPE_DENIED">
-    你返回的某个 effect 需要的 scope 没被授予。用 `nodeloc-apps logs` 看是哪次调用，然后在 `app.json` 的 `scopes` 里申请并重新提交审核。
-  </Accordion>
-  <Accordion title="E_INVALID_BLOCKS">
-    组件树里有未知的类型或属性，或者超了 500 节点 / 32 层 / 256 KB 上限。
-  </Accordion>
-  <Accordion title="E_APP_TIMEOUT / E_APP_OUT_OF_MEMORY">
-    沙箱掐掉了这次调用。handler 要算得快、占得少。
-  </Accordion>
-  <Accordion title="webview 的 window.community 是 undefined">
-    小程序没有被授予 `webview` 权限，或站点没有开启 webview 支持。
-  </Accordion>
-  <Accordion title="客户端报 X is not defined">
-    页面 JS 是源码注入、不是闭包，模块级常量要一并注入。见[编写 handler](/miniprogram/handlers)。
-  </Accordion>
-  <Accordion title="小程序只能投放到一处">
-    你的 `placement` 是 `single`——这对帖子和节点同样生效。确实需要多处就改成 `many`，但先想清楚共享区会被劈开；跨安装要共享的东西用 `kv.app`。
-  </Accordion>
-</AccordionGroup>
+| 项目 | 上限 |
+| --- | --- |
+| 代码包 | 512 KiB |
+| 说明文档 | 64 KiB |
+| 每次调用的改动声明 | 20 条 |
+| 每个私有或共享区的 KV 键 | 100 个，每个值 8 KiB |
+| 每安装的定时任务 | 5 个 |

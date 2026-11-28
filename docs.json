@@ -1,7 +1,7 @@
 {
   "$schema": "https://mintlify.com/docs.json",
   "theme": "almond",
-  "name": "Nodeloc  Docs",
+  "name": "NodeLoc Docs",
   "colors": {
     "primary": "#16A34A",
     "light": "#07C983",
@@ -21,12 +21,13 @@
                 "pages": [
                   "index",
                   "quickstart",
+                  "getting-started/migration",
                   "getting-started/account",
                   "getting-started/posting"
                 ]
               },
               {
-                "group": "等级与能量",
+                "group": "段位与能量",
                 "pages": [
                   "level",
                   "energy/points",
@@ -40,7 +41,8 @@
                   "features/red-envelope",
                   "features/reward",
                   "features/hidden-content",
-                  "features/read-permission"
+                  "features/read-permission",
+                  "features/trades"
                 ]
               },
               {
@@ -113,12 +115,13 @@
                 "pages": [
                   "en/index",
                   "en/quickstart",
+                  "en/getting-started/migration",
                   "en/getting-started/account",
                   "en/getting-started/posting"
                 ]
               },
               {
-                "group": "Levels & Energy",
+                "group": "Tiers & Energy",
                 "pages": [
                   "en/level",
                   "en/energy/points",
@@ -132,7 +135,8 @@
                   "en/features/red-envelope",
                   "en/features/reward",
                   "en/features/hidden-content",
-                  "en/features/read-permission"
+                  "en/features/read-permission",
+                  "en/features/trades"
                 ]
               },
               {

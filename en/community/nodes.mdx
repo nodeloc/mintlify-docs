@@ -1,328 +1,161 @@
 ---
 title: "Nodes"
-description: "Join nodes you're interested in, or create your own sub-community"
+description: "Browse, join, create, and manage Nodes in NodeLoc"
 ---
 
-Nodes are NodeLoc's sub-communities. Each node revolves around a topic (VPS, domains, AI, casual chat, etc.). After joining a node, you can quickly access it from the sidebar, and posting to a node helps your content reach like-minded people.
+A Node is a community space around an interest or purpose. Its address looks like `n/slug`. The directory also has Node categories. Open a category to find a Node to join or post in.
 
-## Browsing and Joining Nodes
+## Browse and join
 
-- Visit [Browse Nodes](https://www.nodeloc.com/nodes) to see all nodes, filterable by category (Internet services, devices & hardware, tech & creation, etc.).
-- Click "Join" on a node card to become a member; you can also "Leave" from the node page.
-- Node pages support three view modes: compact, expanded, and card.
-- The "Nodes" section of the sidebar shows your recently visited nodes, and [My Nodes](https://www.nodeloc.com/my-nodes) collects the nodes you've created, joined, and manage.
+In the [Node directory](https://www.nodeloc.com/en/nodes), search by name, browse categories, or sort by criteria such as member count. Open a Node to read its description and rules, then select **Join**. You can join a public Node directly. A private Node requires an invitation or a join request. Until you join, you can see only its public details.
 
 <Frame>
-  <img src="/images/screenshots/en/nodes.png" alt="Browse nodes page" />
+  <img src="/images/screenshots/en/nodes.png" alt="Node directory with categories and search" />
 </Frame>
+
+Sign in and open [My Nodes](https://www.nodeloc.com/en/my/nodes) to see Nodes you own, moderate, or have joined. The page also lists items that need attention and lets you pin Nodes to the sidebar.
 
 <Frame>
-  <img src="/images/screenshots/en/my-nodes.png" alt="My Nodes page" />
+  <img src="/images/screenshots/en/my-nodes.png" alt="My Nodes with membership and moderation sections" />
 </Frame>
 
-## Creating a Node
+Use the bell on a Node page to choose **All new posts**, **Popular posts**, or **Off**. Turning the bell off keeps the Node in your existing feeds. To hide posts from a Node on your home page and custom feeds, open **More** and mute the Node. You can still open it directly or unmute it in your privacy settings.
 
-Eligible users can create their own nodes:
+## Create a Node
 
-| Requirement | Details |
+1. Sign in and open [Create a Node](https://www.nodeloc.com/en/nodes/new). The page shows the required tier and your current allowance.
+2. Pick an eligible category and enter a name, address, and description. The address in `n/slug` uses lowercase Latin letters, digits, or hyphens. It is fixed after creation. You can edit the name and description later.
+3. Select public or private visibility and add any rules. You can adjust the icon and colors after creation.
+4. Read and accept the [Node admin guidelines](https://www.nodeloc.com/en/node-guidelines), then submit. You can finish setting up the Node by publishing a welcome post, pinning a topic, or adding a sidebar widget.
+
+## Invite members
+
+Open **More** on the Node page and choose the option to invite friends. You can directly invite accounts you follow or generate a link to share with others. A link can have an expiry, a usage limit, and a review requirement. Generating a new link immediately invalidates the old one. People who already joined stay in the Node. Use **Join requests** in Node management to review applications.
+
+<Frame>
+  <img src="/images/screenshots/en/mod-members-invites.png" alt="Invite option in the Node's More menu" />
+</Frame>
+
+## Manage a Node
+
+Select **Manage** on the Node page or open `/n/slug/manage`. Owners and site staff with Node management permission can change Node settings. The menu for Node moderators shows only the sections available to them, chiefly posts, members, join requests, and Node-level restrictions.
+
+<Frame>
+  <img src="/images/screenshots/en/mod-overview.png" alt="Node management overview with activity and pending work" />
+</Frame>
+
+| Section | What it does |
 | --- | --- |
-| Trust level | Diamond member (TL3) or above |
-| Limit | Up to 5 nodes per user |
+| Overview, review queue, moderation log | View activity, review reports and pending posts, and check past moderation actions. Site staff handle account-wide penalties. |
+| Rules, tags | Edit Node rules, Node-specific tags, and posting requirements. |
+| Moderators and members, join requests | Manage member roles and review applications for private Nodes. Owners can appoint or remove moderators. |
+| User flair, restricted users | Set or assign Node flair and manage Node-level penalties. Muting prevents posting and replying. A ban prevents access and rejoining. |
+| Access list, settings | Grant access to groups and configure visibility, posting permissions, posting templates, slow mode, and automatic closure. |
+| Channels, bots | Connect external content sources or install service apps. Access depends on your role. |
 
-<Steps>
-  <Step title="Open the creation wizard">
-    Click "Create Node" in the sidebar's "Nodes" section, or visit [/new-node](https://www.nodeloc.com/new-node).
-  </Step>
-  <Step title="Choose a parent category">
-    Select the top-level category the node belongs to.
-  </Step>
-  <Step title="Fill in basic info">
-    Node name (3~50 characters), URL slug (≤12 characters), description, etc. **The name and slug cannot be changed after creation** (only admins can change them), so choose carefully.
-  </Step>
-  <Step title="Appearance settings">
-    Upload a node logo, set the theme color, and more.
-  </Step>
-</Steps>
+<AccordionGroup>
+  <Accordion title="Review queue">
+    <Frame>
+      <img src="/images/screenshots/en/mod-queue.png" alt="Review queue" />
+    </Frame>
+  </Accordion>
+  <Accordion title="Node rules">
+    <Frame>
+      <img src="/images/screenshots/en/mod-rules.png" alt="Node rules" />
+    </Frame>
+  </Accordion>
+  <Accordion title="Moderators and members">
+    <Frame>
+      <img src="/images/screenshots/en/mod-members.png" alt="Moderators and members" />
+    </Frame>
+  </Accordion>
+  <Accordion title="User flair">
+    <Frame>
+      <img src="/images/screenshots/en/mod-flair.png" alt="User flair" />
+    </Frame>
+  </Accordion>
+  <Accordion title="Restricted users">
+    <Frame>
+      <img src="/images/screenshots/en/mod-restricted.png" alt="Restricted users" />
+    </Frame>
+  </Accordion>
+</AccordionGroup>
 
-After creation:
-
-- The system automatically creates a member group and a management group, and automatically publishes a welcome post.
-- An "Invite friends" window opens with a ready-made permanent invite link; copy it and send it on (see "Invites and rewards" below).
-- You are notified of every new topic in the node from the start; switch it off under Mod tools → Settings.
-- As the node's creator, you can edit node info, set node rules, and add node links (up to 3).
-- The creator **cannot leave** their own node; you can transfer ownership to another member under "Mod tools → Settings → Ownership" (see "Transferring ownership" below).
-
-## Node Page Features
-
-Inside a node, the right-hand info panel shows the node's description, member count, topic count, post count, and admin list, and provides:
-
-- **Join / Leave**: manage your membership
-- **Invite**: members of an open node can mint their own invite links to bring friends in (see "Invites and rewards" below)
-- **About**: view the node's details
-- **Node Rules**: node-specific rules set by the creator — read them before posting
-
-Without permission to post or reply, the "New topic" and "Reply" buttons stay visible; pressing one explains what is in the way and how to get past it: log in, join on the spot and carry on (open nodes), request to join (private nodes), or — for a muted or banned member — the term and reason.
-
-<Frame>
-  <img src="/images/screenshots/en/post-actions.png" alt="Info panel on a node page" />
-</Frame>
-
-## Managing your node
-
-Node owners and moderators enter the mod tools from the "Mod tools" button in the right-hand panel of the node page, at `/n/node-slug/mod`. The tools are split into sections, one per job:
-
-- **The node owner** (and site staff): edit the node's info, appearance and admission mode, appoint moderators, transfer ownership.
-- **Moderators**: work the review queue, manage restricted users, assign user flair, pin replies, close discussion branches.
+Use the access list to grant specific groups permission to read, reply, post, or help moderate. To restrict access to those groups, also review the Node visibility and posting rules. The access list does not override a Node ban.
 
 <Frame>
-  <img src="/images/screenshots/en/mod-overview.png" alt="Node mod tools — overview" />
+  <img src="/images/screenshots/en/mod-access.png" alt="Group permissions on the access list" />
 </Frame>
-
-### Overview and review queue
-
-- **Overview** is the node's dashboard: this week's pending reviews, join requests, new members, active members, new topics and replies; 30-day trends for members, topics and replies; live invite links and how many people joined through them; and the **inviter ranking** — over 7 / 30 / 90 days, all time or a custom date range — showing who brings people in, with rewards given right from there by the owner.
-- **Review queue** collects content flagged or waiting for approval inside the node, to approve or reject in one place.
 
 <Frame>
-  <img src="/images/screenshots/en/mod-queue.png" alt="Mod tools — review queue" />
+  <img src="/images/screenshots/en/mod-settings.png" alt="Node visibility and posting settings" />
 </Frame>
 
-### Node rules
+### Verification and ownership transfers
 
-Write the node's own rules (a title plus a description). They are shown on the node page where members see them before posting, and can be added, edited or removed at any time.
+A Node owner with an active merchant qualification can apply for merchant verification under **Settings → Verification**. NodeLoc shows the verification badge next to the Node name after approval. Site administrators can designate official Nodes.
 
 <Frame>
-  <img src="/images/screenshots/en/mod-rules.png" alt="Mod tools — rules" />
+  <img src="/images/screenshots/en/mod-verification.png" alt="Verification card in Node settings" />
 </Frame>
 
-### Moderators and members
+A Node owner can select an existing member in **Settings → Transfer Node**. The recipient is notified and has seven days to accept. The owner can withdraw the request before acceptance. After the transfer, the previous owner becomes a Node moderator and the old merchant verification expires.
 
-Membership is managed across two tabs:
+<AccordionGroup>
+  <Accordion title="Enter the recipient">
+    <Frame>
+      <img src="/images/screenshots/en/mod-ownership.png" alt="Ownership transfer form in Node settings" />
+    </Frame>
+  </Accordion>
+  <Accordion title="Confirm before sending">
+    <Frame>
+      <img src="/images/screenshots/en/mod-transfer-modal.png" alt="Ownership transfer confirmation dialog" />
+    </Frame>
+  </Accordion>
+</AccordionGroup>
 
-- **Moderators**: add or remove moderators. Moderators can use the moderation features of the mod tools, but cannot change the node's settings.
-- **Members**: see and manage everyone who has joined.
+### Appearance and widgets
+
+Open **Edit Node appearance** on the Node page to adjust icons, banners, colors, and dark-mode assets. Review the preview and save to publish your changes. The Node sidebar can show widgets for rules, common links, related Nodes, images, and event calendars.
 
 <Frame>
-  <img src="/images/screenshots/en/mod-members.png" alt="Mod tools — moderators and members" />
+  <img src="/images/screenshots/en/node-appearance.png" alt="Appearance settings opened from a Node page" />
 </Frame>
 
-<Note>
-  "Add member" works by invitation: the person gets a single-use invite link and a private message, and only joins once they confirm. Nobody is placed in a node unasked.
-</Note>
-
-A private node shows visitors a landing page with "Request to join" instead of hiding away; the owner or moderators approve or deny requests in the mod tools.
-
-### Invites and rewards
-
-An invite link looks like `https://www.nodeloc.com/n/<node-slug>/i/<code>`. It opens on a page with the node's card — icon, "so-and-so invited you to join", member count, description. Newcomers sign up on that same page and land inside the node as members; a logged-in reader joins with one click; a member goes straight in.
-
-**Who can mint links**
-
-- The owner and moderators, any time, under the mod tools' **Invite links** section.
-- **Members of an open node** too: the "Invite" button on the node page opens their own invite window — mint a link, see the links they made, and how many members they have brought in.
-- In a private node only the owner and moderators can. A banned member cannot.
-
-Each link has an **expiry** (1 / 7 / 30 / 90 days or forever) and a **people limit** (1 / 5 / 10 / 25 / 100 or unlimited). The link minted when a node is created is permanent and unlimited. Any link can be revoked; the owner's Invite links section shows **every** link into the node with who made it, and can revoke any of them.
-
-<Frame>
-  <img src="/images/screenshots/en/mod-members-invites.png" alt="Mod tools — invite links" />
-</Frame>
-
-**Invite stats and rewards**
-
-The node records who joined through whose link. The overview's inviter ranking lists inviters and their headcount per period, and the owner can reward from there — every row has a "Reward" button:
-
-- **Points**: moved from the owner's own balance to the member; refused if the balance is short. Rewards are never minted by the platform.
-- **Something else**: a token, merchandise — given by the owner, with a note kept here for the record.
-
-The ranking shows what each inviter has already received, and the full reward history sits under it. To pay out automatically on a schedule (say, the weekly top three), install a [bot](/miniprogram/bots) on the node that listens for `member_invited`; the points it awards come out of the balance of the owner who installed it.
-
-### Restricted users
-
-Members who misbehave can be restricted per node, without affecting them anywhere else on the site:
-
-| Restriction | Effect |
-| --- | --- |
-| Mute | Cannot post or reply in this node for the term |
-| Ban | Also leaves the node's member group and cannot rejoin during the term |
-
-Terms run 1 / 3 / 7 / 28 / 365 days or permanent, with an optional reason (sent to the member by message). While restricted, the "New topic" and "Reply" buttons stay visible and pressing one shows the term and the reason; the server refuses anything that gets past the button.
-
-<Frame>
-  <img src="/images/screenshots/en/mod-restricted.png" alt="Mod tools — restricted users" />
-</Frame>
-
-### User flair
-
-Flair is a small label (text + emoji + colour) worn beside a member's name, only inside this node. A member can wear several at once.
-
-- Moderators define flairs and assign them; flairs marked "mod-only" cannot be picked by members.
-- When "let members pick their own flair" is on, members choose for themselves.
-
-<Frame>
-  <img src="/images/screenshots/en/mod-flair.png" alt="Mod tools — user flair" />
-</Frame>
-
-### Links and tags
-
-- **Links**: up to 3, shown as a small banner beside the node's topics — good for docs, chat groups or resource pages.
-- **Tags**: node owners can keep tag groups of their own (tags that do not exist yet are created, no trust level required; they are usable across the whole site, not only in the node), set how many tags a new topic must carry at minimum (0 makes tags optional), and require new topics to carry tags from a chosen group. Restricting a tag to a single node is a site setting and stays with the admins.
-
-### Channels
-
-Connect the node to what you publish elsewhere: a new YouTube video, a Telegram post, a blog entry or a Bilibili upload becomes a topic in the node on its own. A node can connect up to 10 channels; only the node owner manages them.
-
-<Frame>
-  <img src="/images/screenshots/en/mod-channels.png" alt="Mod tools — channels" />
-</Frame>
-
-Click "Connect a channel" and pick a type:
-
-<Frame>
-  <img src="/images/screenshots/en/mod-channels-add.png" alt="Connect a channel — pick a type" />
-</Frame>
-
-| Type | How to connect | How it syncs |
-| --- | --- | --- |
-| **YouTube** | Paste the channel page link, its `@handle` or the channel ID | Through YouTube's official push subscription (WebSub): a new video becomes a topic within minutes, with the video embedded. The subscription lasts 10 days and is renewed automatically |
-| **Telegram** | Read the channel through your own bot | Every channel post syncs in real time, formatting such as bold and links carries over, pictures and clips are uploaded to the site, albums become one topic, and edits in the channel update the topic |
-| **RSS** | Paste the RSS/Atom address of a blog, podcast or any site, or just the site's home page and the feed is discovered | Checked every 10 minutes; only items published after connecting are synced, each with the original link and a short excerpt |
-| **Bilibili** | Paste the uploader's space link or UID | Read through the site's RSSHub, checked every 10 minutes; new uploads become topics with the video link |
-| **Webhook** | The system issues a push address with a secret | Anything that can send an HTTP request (n8n, Zapier, IFTTT, your own script) can feed the node; sources without a public API go this way |
-
-YouTube is push-first: while YouTube has not yet confirmed the subscription the state reads "Polling" and the channel feed is read every 10 minutes instead, switching back to push once confirmed. RSS and Bilibili channels also have a "Check now" button for when you would rather not wait.
-
-<Steps>
-  <Step title="Telegram: create a bot">
-    Ask [@BotFather](https://t.me/BotFather) for a new bot and copy its token.
-  </Step>
-  <Step title="Make it a channel administrator">
-    Add the bot as an administrator of your channel; otherwise it never sees the posts.
-  </Step>
-  <Step title="Connect and bind">
-    Pick Telegram on the Channels page, paste the token and connect. The page shows a `/bind CODE` command; post it in the channel once to bind it. The message is deleted automatically and the code is good for an hour. The page switches to "Live" as soon as the bind lands.
-  </Step>
-</Steps>
-
-<Frame>
-  <img src="/images/screenshots/en/mod-channels-telegram.png" alt="Binding a Telegram channel" />
-</Frame>
-
-Each channel has its own options (the pencil button):
-
-- **Post as**: the node owner, or the site's channel bot account.
-- **Publish manually**: when checked, synced items wait in the node's review queue until you approve them; by default they publish directly.
-- **Posts per day, at most**: 20 by default; anything beyond is skipped and recorded.
-- **Title prefix** and **tags to add**.
-
-The list shows each channel's state (Live / Waiting for confirmation / Subscription expired / Disabled), when it last synced, any error, and the items received most recently. The rotate icon only refreshes the status; a YouTube channel waiting for confirmation shows a "Resubscribe" button, and an unbound Telegram channel can "Issue a new code".
-
-<Frame>
-  <img src="/images/screenshots/en/mod-channels-youtube.png" alt="A YouTube channel and its recent items" />
-</Frame>
-
-Synced topics carry a source badge (From YouTube / From Telegram / From RSS / From Bilibili / Synced) that links back to the original.
-
-<Frame>
-  <img src="/images/screenshots/en/channel-badge.png" alt="The source badge in the topic list" />
-</Frame>
-
-<Note>
-  Opening the webhook address in a browser confirms it is valid and explains how to use it; to push, POST JSON to it: `{ "title": "...", "body": "...", "url": "original link", "external_id": "optional, for de-duplication" }`. The address carries the secret, so keep it private.
-</Note>
-
-<Note>
-  Synced topics do not earn the node owner any posting reward points.
-</Note>
-
-### Node appearance
-
-On the node page, the pencil buttons on the banner and icon, or the palette button, open the appearance panel: change the node icon, upload light / dark banners, tune the key colour. Changes preview live and only take effect when saved. The key colour washes the whole node page — background, buttons and accents; it can also be switched off in settings, keeping the colour only on the node's disc.
-
-<Frame>
-  <img src="/images/screenshots/en/node-appearance.png" alt="Node appearance panel" />
-</Frame>
-
-### Settings
-
-At the top of the settings page is a **New topic alerts** switch: the owner is notified of every new topic in the node by default and can turn it off here; a new owner after a transfer starts with it on too. Below that the page covers the node's appearance, access and posting rules, plus two tabs:
-
-- **Official mark**: a verified merchant can apply for the official community mark on one of their nodes. Staff review the application, and the mark shows beside the node's name. The mark follows the merchant term — it lapses when the term ends or the node changes hands, and restores itself when the same owner renews.
-- **Ownership**: hand the node to another member.
-
-<Frame>
-  <img src="/images/screenshots/en/mod-settings.png" alt="Mod tools — settings" />
-</Frame>
-
-#### Access and posting
-
-"Access and posting" has two columns that decide separately what **people who have not joined** and **node members** may do here. Underneath they map onto Discourse's category permissions (the everyone group and the node's member group):
-
-| People who have not joined | Node members |
-| --- | --- |
-| Cannot see this node (private node: non-members only get the intro and a join request) | Read only (only moderators post) |
-| Read only | Read and reply (only moderators start topics) |
-| Read and reply (starting a topic requires joining) | Start topics and reply |
-| Start topics and reply | |
-
-Non-members never get more than members: widening the non-member side pulls members up, narrowing the member side pulls non-members down. Moderators always have full rights.
-
-<Frame>
-  <img src="/images/screenshots/en/mod-access.png" alt="Settings — access and posting" />
-</Frame>
-
-### Transferring ownership
-
-A transfer is a handshake — nothing changes the moment it is sent:
-
-<Steps>
-  <Step title="Send the offer">
-    Under "Settings → Ownership", pick the member who should take over and send the offer.
-  </Step>
-  <Step title="They confirm">
-    They accept or decline on the node's transfer page (`/n/node-slug/transfer`). Until they accept, nothing changes.
-  </Step>
-  <Step title="Handover">
-    Once they accept, roles move immediately: you keep your membership but lose owner privileges.
-  </Step>
-</Steps>
-
-An offer stays valid for 7 days and can be withdrawn at any time before it is accepted.
-
-<Frame>
-  <img src="/images/screenshots/en/mod-transfer-modal.png" alt="Transfer node ownership" />
-</Frame>
-
-## Pinning a reply
-
-In nested view, a reply can be lifted above all the others. It is what you want when the answer, the conclusion, or an important correction is buried forty replies down and everyone arriving late has to dig for it.
-
-Who can pin:
-
-- **A topic's author**, in their own topic
-- **A node's creator and its moderators**, in any topic in their node
-- Staff
-
-Open the reply's actions and choose "Pin"; choosing it again unpins. Pinning only changes the order inside that one topic — it does not push the topic up any list, which is a different thing entirely.
-
-<Note>
-  Only replies made directly to the topic can be pinned, not replies nested under another reply. There is a limit on how many replies one topic can have pinned.
-</Note>
-
-## Closing one branch
-
-Sometimes the topic is fine and only one thread of it has gone bad. Closing the whole topic to deal with that is far too blunt — **closing a branch** stops replies to that one reply and everything nested under it, and leaves the rest of the topic running.
-
-Only a **node's creator and its moderators** (and staff) can do this — not the topic's author. Pinning is "read this one first", which is the author's to say; closing part of the conversation is moderation, and belongs to the people who answer for the node.
-
-Open the actions on the reply and choose "Close this branch to replies"; choosing it again reopens it.
-
-<Note>
-  A close covers the **whole branch** — the forty replies already sitting under that one are closed too. That is deliberate: closing a single reply just moves the argument down one level.
-
-  A topic's opening post cannot be closed this way. Closing the whole topic is its own operation, and it leaves a visible notice and a record.
-</Note>
-
-<Tip>
-  Every node is an independent small community, with its vibe and rules maintained by its creator. Finding a node of like-minded people gets you more responses than posting in the big general categories.
-</Tip>
+### External channels
+
+Open **Manage → Channels**, then add a new channel. Pick a platform, enter its source, and run the check before selecting a polling interval, daily post limit, title prefix, tags, or review requirement.
+
+- **YouTube**: Enter a public channel URL, `@handle`, or channel ID. **Bilibili**: Enter a creator page URL or UID if the site has enabled Bilibili.
+- **Telegram**: Public channels only. The site must have a Telegram bot configured. Make the named bot a channel administrator, then run the check. Messages sent before the connection cannot be backfilled.
+- **RSS**: Enter a feed URL or a site that advertises its RSS or Atom feed.
+- **Webhook**: Copy the URL and secret shown after creation. Send a JSON `POST` with at least one of `title` or `body`. Optionally include the source `url` and an `external_id` for deduplication. Pass the secret in `X-Channel-Secret`. The secret is shown once. You can rotate it from the management page.
+
+<AccordionGroup>
+  <Accordion title="External channel management">
+    <Frame>
+      <img src="/images/screenshots/en/mod-channels.png" alt="External channel management" />
+    </Frame>
+  </Accordion>
+  <Accordion title="Platform selection for a new channel">
+    <Frame>
+      <img src="/images/screenshots/en/mod-channels-add.png" alt="Platform selection for a new channel" />
+    </Frame>
+  </Accordion>
+  <Accordion title="Entering a YouTube channel source">
+    <Frame>
+      <img src="/images/screenshots/en/mod-channels-youtube.png" alt="Entering a YouTube channel source" />
+    </Frame>
+  </Accordion>
+  <Accordion title="Enter a Telegram channel source">
+    <Frame caption="The public channel username field and bot permissions in a sample setup">
+      <img src="/images/screenshots/en/mod-channels-telegram.png" alt="Telegram source field, Check button, and instructions for making the site bot a channel admin" />
+    </Frame>
+  </Accordion>
+</AccordionGroup>
+
+Feed-based sources can backfill a few recent entries when connected. Resuming a paused channel does not backfill new items from the pause. Disconnecting a source stops future posts and keeps existing topics.
+
+### Moderate topics
+
+The topic and post menus let permitted moderators pin or close a topic, hide or delete posts, and collapse or lock individual replies. Available actions depend on your role and the post state. Check the topic activity log or Node moderation log to see previous actions.
