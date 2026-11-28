@@ -98,8 +98,48 @@ Background handlers run under the app's own account. See [Bots](/en/miniprogram/
 | `api.points.balance()`, `points.award` | `points` | Read the balance and award Energy |
 | `api.points.spends()`, `points.spend` | `points.spend` | Recent payments for this installation and requests to charge Energy |
 | `post.create`, `post.reply` | `post.write` | Post or reply under the bot's account |
+| `api.flair.list()`, `api.flair.current()`, `api.flair.member()`, `flair.set`, `flair.clear` | `flair` | [User flair](#node-user-flair) in the Node where the app is installed, limited to flair the owner assigned to this app |
 
 Declare writes as objects, for example `{ type: "kv.set", key: "count", value: 1 }`. Staff grant `webview` and the `moderate.post`, `moderate.topic`, and `moderate.user` scopes. Use [`http.fetch`](/en/miniprogram/bots#external-requests) to reach an external server.
+
+### Node user flair
+
+Each member can wear one user flair next to their name in a Node. A Node owner can let an app grant a flair: members cannot pick it themselves, and the app puts it on by its own rules, such as a seven-day check-in streak. Both steps are required. The app requests the standard `flair` scope in its manifest, and the Node owner opens **Manage → User flair**, sets the flair to **Granted by an app**, and enters this app (see [Node management](/en/community/nodes#let-an-app-grant-user-flair)).
+
+| Read or effect | Description |
+| --- | --- |
+| `api.flair.list()` | Flair in this Node that the owner assigned to this app, in the owner's order: `[{ id, text, color, style, icon }]`. Returns `[]` when there is none. |
+| `api.flair.current()` | The flair the current member wears in this Node, as `{ id, text }`. Returns `null` for anonymous visitors, non-members, and members without flair. |
+| `api.flair.member()` | Whether the current member has joined this Node |
+| `{ type: "flair.set", flair_id }` | Put the flair on the current member. `flair_id` must come from `api.flair.list()`. Setting the flair a member already wears succeeds without a change. |
+| `{ type: "flair.clear" }` | Remove flair this app granted. If the member wears other flair or none, nothing happens and no error is raised. |
+
+- **The Node** is set by where the app is installed: the Node of the post it is embedded in, or the Node a bot is installed on. A site-wide bot has no Node.
+- **The target** is the current member. In a background `onTrigger` call the default is the actor who triggered the event. A `user_id` must name someone the event involves.
+- Each call accepts one `flair.set` or `flair.clear`. An app can change one member's flair 10 times a day. Declaring the flair a member already wears does not count.
+- NodeLoc sends no notification and never joins the member to the Node. Check `api.flair.member()` before declaring `flair.set`: a grant to a non-member is rejected, and the other effects in the call, such as the check-in record, are dropped with it.
+- A playtest installation is outside every Node: `api.flair.list()` returns `[]`, and declarations are validated but not applied. The response adds a notice marked `dry_run: true`.
+
+```js
+const DAYS = [3, 7, 14, 30, 100, 200, 365]; // the owner creates seven flair in this order
+export async function onAction(ctx, api) {
+  const days = await checkIn(ctx, api); // your own check-in logic; the count lives in kv
+  const effects = [{ type: "kv.set", key: "days", value: days }];
+  const flairs = await api.flair.list();
+  const earned = flairs[Math.min(DAYS.filter((d) => days >= d).length, flairs.length) - 1];
+  const worn = await api.flair.current();
+  const member = await api.flair.member();
+  if (earned && earned.id !== worn?.id && member) effects.push({ type: "flair.set", flair_id: earned.id });
+  return { blocks: screen(days, earned, member), state: null, effects };
+}
+```
+
+| Error code | Cause |
+| --- | --- |
+| `E_FLAIR_DENIED` | The flair is outside this Node, is not assigned to this app, or `user_id` names someone the call does not involve |
+| `E_FLAIR_NOT_MEMBER` | The target has not joined the Node |
+| `E_FLAIR_NO_NODE` | The installation is outside every Node |
+| `E_FLAIR_QUOTA` | The app reached the day's limit of flair changes for this member |
 
 ### Energy transactions
 

@@ -91,6 +91,16 @@ Use the access list to grant specific groups permission to read, reply, post, or
   <img src="/images/screenshots/en/mod-settings.png" alt="Node visibility and posting settings" />
 </Frame>
 
+### Let an app grant user flair
+
+User flair can be handed out in three ways: **Moderators only**, **Members can pick**, and **Granted by an app**. Use the third for flair awarded by a rule, such as a check-in app that puts flair on a member after a seven-day streak.
+
+1. Open **Manage → User flair** and select **New flair**. Create one flair for each level. Apps read flair in list order, so create them from the lowest level to the highest.
+2. Under **Who can use it**, select **Granted by an app** and enter the app's slug, the part after `/apps/` in the app page address. The app must be published. The app name appears below the field once it is found.
+3. Embed the app in a post in this Node, or install it on this Node under **Manage → Bots**. An app can grant flair only in the Node where it is installed.
+
+Members cannot pick flair set to **Granted by an app**, and only the app you entered can grant it. Owners and moderators can still assign or remove it by hand. An app can grant flair only to members who have joined the Node. To take the flair back, change **Who can use it** to **Moderators only**. The app can no longer grant it, and members who already wear it keep it. For app development, see [Node user flair](/en/miniprogram/handlers#node-user-flair).
+
 ### Verification and ownership transfers
 
 A Node owner with an active merchant qualification can apply for merchant verification under **Settings → Verification**. NodeLoc shows the verification badge next to the Node name after approval. Site administrators can designate official Nodes.

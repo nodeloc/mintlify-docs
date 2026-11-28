@@ -98,8 +98,48 @@ export function onMessage(ctx) {
 | `api.points.balance()`、`points.award` | `points` | 查余额和发放能量 |
 | `api.points.spends()`、`points.spend` | `points.spend` | 本安装最近的付款记录和收款请求 |
 | `post.create`、`post.reply` | `post.write` | 由机器人代表安装发帖或回帖 |
+| `api.flair.list()`、`api.flair.current()`、`api.flair.member()`、`flair.set`、`flair.clear` | `flair` | 安装所在节点的[用户标识](#节点用户标识)，只限节点主交给本应用发放的那些 |
 
 写入用对象声明。例如 `{ type: "kv.set", key: "count", value: 1 }`。此外，`webview` 和 `moderate.post`、`moderate.topic`、`moderate.user` 都需要工作人员授权。代码需联系外部服务器时使用 [`http.fetch`](/miniprogram/bots#外部服务)。
+
+### 节点用户标识
+
+节点里每位成员的名字旁可以戴一个用户标识。节点主可以把某个标识交给一个应用发放：成员不能自选，应用按自己的规则给成员戴上，例如连续签到满 7 天。需要两步都做：应用在清单中申请普通权限 `flair`；节点主在节点的**管理 → 用户标识**里把标识设为**由应用发放**并填写这个应用（见[节点管理](/community/nodes#让应用发放用户标识)）。
+
+| 接口或声明 | 说明 |
+| --- | --- |
+| `api.flair.list()` | 所在节点中节点主交给本应用发放的标识，按节点主排的顺序：`[{ id, text, color, style, icon }]`。没有时为 `[]` |
+| `api.flair.current()` | 当前成员在所在节点戴着的标识 `{ id, text }`。未登录、不是成员或没戴时为 `null` |
+| `api.flair.member()` | 当前成员是否已加入所在节点 |
+| `{ type: "flair.set", flair_id }` | 给当前成员戴上。`flair_id` 只能来自 `api.flair.list()`。已经戴着时成功但不改动 |
+| `{ type: "flair.clear" }` | 摘掉本应用发放的标识。成员戴的是别的标识或没戴时不做任何事，也不报错 |
+
+- **所在节点**由安装位置决定：嵌入帖子的应用是帖子所在的节点，装到节点上的机器人是那个节点。装在全站的机器人没有所在节点。
+- **对象**是当前成员。后台的 `onTrigger` 默认是事件的发起者；指定 `user_id` 时只能是本次事件涉及的人。
+- 每次调用最多一条 `flair.set` 或 `flair.clear`。一个应用每天最多给同一位成员更换 10 次，重复声明已戴着的标识不计。
+- 平台不发通知，也不替成员加入节点。先用 `api.flair.member()` 判断，再声明 `flair.set`：发给未加入的成员会被拒，同一批的其他改动（例如签到记录）也不生效。
+- 试玩安装不在任何节点里：`api.flair.list()` 为 `[]`，声明只校验、不执行，应答中多一条带 `dry_run: true` 的提示。
+
+```js
+const DAYS = [3, 7, 14, 30, 100, 200, 365]; // 节点主按这个顺序创建 7 个标识
+export async function onAction(ctx, api) {
+  const days = await checkIn(ctx, api); // 自己的签到逻辑，天数存在 kv
+  const effects = [{ type: "kv.set", key: "days", value: days }];
+  const flairs = await api.flair.list();
+  const earned = flairs[Math.min(DAYS.filter((d) => days >= d).length, flairs.length) - 1];
+  const worn = await api.flair.current();
+  const member = await api.flair.member();
+  if (earned && earned.id !== worn?.id && member) effects.push({ type: "flair.set", flair_id: earned.id });
+  return { blocks: screen(days, earned, member), state: null, effects };
+}
+```
+
+| 错误码 | 原因 |
+| --- | --- |
+| `E_FLAIR_DENIED` | 标识不在所在节点、没有交给本应用发放，或 `user_id` 不是本次调用涉及的人 |
+| `E_FLAIR_NOT_MEMBER` | 对象还没有加入节点 |
+| `E_FLAIR_NO_NODE` | 安装不在任何节点里 |
+| `E_FLAIR_QUOTA` | 当天给这位成员更换标识的次数已达上限 |
 
 ### 能量交易
 
