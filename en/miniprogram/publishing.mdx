@@ -36,8 +36,13 @@ After a `surface: "service"` version is published, a Node manager can find it un
 
 | Item | Limit |
 | --- | --- |
-| Bundle | 512 KiB |
+| Bundle | 2 MiB |
 | Readme | 64 KiB |
+| KV keys per private or shared store | 500, with up to 64 KiB per value |
+| Total size of one private or shared KV store | 1 MiB, keys and values together |
 | Effects per invocation | 20 |
-| KV keys per private or shared store | 100, with up to 8 KiB per value |
 | Scheduled jobs per installation | 5 |
+
+The key count and the total size apply to each store separately: each member's private store in an installation is one store, and the installation's shared store is another. If a write would take a store past its key count or total size, none of that call's effects are applied and the error code is `E_KV_QUOTA`. A single value over 64 KiB is refused with `E_INVALID_EFFECT`. Replacing a key counts only the difference, and deletes are never refused.
+
+Every call reads the whole store it uses into the sandbox and loads the bundle again, so larger data and larger code make the app slower to start. Store and bundle only what the app uses. The CLI checks bundles against 2 MiB from version 0.3.1; earlier versions still stop at 512 KiB, so upgrade first: `npm i -g @nodeloc/apps-cli`.
