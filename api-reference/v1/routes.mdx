@@ -3,20 +3,17 @@ title: "路由索引"
 description: "按模块查找社区 API v1 的方法、路径、访问权限、请求参数和响应。"
 ---
 
-NodeLoc 源码版本 `92ac8d0` 的路由器在 `/api/v1` 下注册了 **675 个方法与路径组合**，对应 **541 个路径模板**。同一路径的读取、更新和删除分别列出。
+本索引基于 NodeLoc 源码版本 `92ac8d0`，收录 `/api/v1` 下 **424 个社区 API 操作**，对应 **344 个路径模板**。同一路径的读取、更新和删除分别列出。
 
-花括号表示需要替换的路径参数。例如 `/nodes/{slug}` 中的 `{slug}` 是 Node 的短名。入口权限分为公开、已登录、管理员，或登录并具有表中列出的任一权限。针对资源的操作还会检查归属和可见性。服务商回调在相应条目中标明专用校验方式。
+花括号表示需要替换的路径参数。例如 `/nodes/{slug}` 中的 `{slug}` 是 Node 的短名。访客可调用标为「公开」的接口。标为「登录」的接口需要用户会话，部分操作还要求资源归属当前用户，或要求用户在 Node 内担任特定角色。读取时也会检查可见性。服务商回调在相应条目中标明专用校验方式。
 
 | 模块 | 内容 | 接口数 |
 | --- | --- | ---: |
 | [账号与设备](/api-reference/v1/routes/identity) | 登录、账号设置、个人资料、移动端、导出与邀请 | 81 |
 | [Node 与频道](/api-reference/v1/routes/nodes) | Node 目录、成员、版主、发现与外部频道 | 66 |
-| [主题与帖子](/api-reference/v1/routes/publishing) | 主题、帖子、草稿、标签、编辑历史与阅读记录 | 88 |
+| [主题与帖子](/api-reference/v1/routes/publishing) | 主题、帖子、草稿、标签、编辑历史与阅读记录 | 85 |
 | [搜索与信息流](/api-reference/v1/routes/discovery) | 全文搜索、信息流、站点信息、多语言内容与文件上传 | 49 |
-| [消息与社区互动](/api-reference/v1/routes/participation) | 聊天、通知、关注、举报、能量、成就和互动玩法 | 89 |
+| [消息与社区互动](/api-reference/v1/routes/participation) | 聊天、通知、关注、举报、能量、成就和互动玩法 | 84 |
 | [交易与应用接入](/api-reference/v1/routes/integrations) | 担保交易、推广、钱包、商户及开放登录应用管理 | 59 |
-| [后台 · 成员与内容](/api-reference/v1/routes/staff-community) | 后台成员、权限、Node、主题、标签、审核及申诉 | 114 |
-| [后台 · 交易与推广](/api-reference/v1/routes/staff-commerce) | 后台推广、订单、支付、积分、推荐与接入审核 | 42 |
-| [后台 · 站点运维](/api-reference/v1/routes/staff-operations) | 邮件、公告、系统任务、存储、推送及站点设置 | 87 |
 
 首次接入可从[社区 API v1](/api-reference/v1/overview)开始，查看基础地址、凭据和错误处理。

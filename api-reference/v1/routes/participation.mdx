@@ -3,16 +3,13 @@ title: "消息与社区互动"
 description: "聊天、通知、关注、举报、能量、成就和互动玩法"
 ---
 
-路径相对于 `/api/v1`。请求栏列出常用查询参数、JSON 字段及数据类型。成功栏列出状态码和部分顶层字段；可选字段随请求和账号权限变化。权限列中的多个权限满足任一项即可。破折号表示此表未列参数。完整分组见[路由索引](/api-reference/v1/routes)。
+路径相对于 `/api/v1`。请求栏列出常用查询参数、JSON 字段及数据类型。成功栏列出状态码和部分顶层字段；可选字段随请求和账号权限变化。破折号表示此表未列参数。完整分组见[路由索引](/api-reference/v1/routes)。
 
 ## 聊天与私信
 
 | 方法与路径 | 入口权限 | 请求参数 | 成功响应 |
 | --- | --- | --- | --- |
 | `GET /chat` | 登录 | — | `200` `channels`, `groups`, `directs`, `directs_next`, `unread_count` |
-| `POST /chat/channels` | 登录 | JSON `slug` (string), `name` (string), `description` (string), `staff_only` (boolean) | `201` `channel` |
-| `PUT /chat/channels/{id}` | 登录 | JSON `slug` (string), `name` (string), `description` (string), `staff_only` (boolean) | `204` |
-| `DELETE /chat/channels/{id}` | 登录 | — | `204` |
 | `PUT /chat/channels/{id}/membership` | 登录 | — | `204` |
 | `DELETE /chat/channels/{id}/membership` | 登录 | — | `204` |
 | `GET /chat/channels/{id}/messages` | 登录 | 查询 `before`, `after`, `limit`, `read` | `200` `messages`, `conversation_id`, `next_before`, `last_read_id`, `unread_count` |
@@ -142,12 +139,10 @@ description: "聊天、通知、关注、举报、能量、成就和互动玩法
 | 方法与路径 | 入口权限 | 请求参数 | 成功响应 |
 | --- | --- | --- | --- |
 | `PATCH /lotteries/{id}` | 登录 | JSON `draw_at` (RFC 3339), `max_participants` (integer), `min_trust_level` (integer), `title` (string), `min_tickets` (integer), `max_tickets` (integer), `min_participants` (integer), `prizes` (object[]) | `200` `lottery` |
-| `DELETE /lotteries/{id}` | 管理员 | — | `204` |
 | `GET /lotteries/{id}/participants` | 公开 | — | `200` `participants`, `participant_count`, `ticket_count` |
 | `POST /lotteries/{id}/tickets` | 登录 | JSON `tickets` (integer), `random` (boolean) · 必填请求头 `Idempotency-Key`（1–100 字节） | `200` `tickets` |
 | `GET /posts/{id}/lottery` | 公开 | — | `200` `lottery` |
 | `POST /posts/{id}/lottery` | 登录 | JSON `title` (string), `draw_at` (RFC 3339), `min_tickets` (integer), `max_tickets` (integer), `min_participants` (integer), `max_participants` (integer), `min_trust_level` (integer), `prizes` (object[]) | `201` `lottery` |
-| `POST /posts/{id}/point-actions` | `topics.curate` | JSON `amount` (integer), `reason` (string) · 必填请求头 `Idempotency-Key`（1–100 字节） | `204` |
 | `GET /posts/{id}/points` | 公开 | — | `200` `tips`, `system_actions` |
 | `POST /posts/{id}/tips` | 登录 | JSON `amount` (integer), `note` (string) | `201` `tip` |
 | `DELETE /tips/{id}` | 登录 | — | `204` |

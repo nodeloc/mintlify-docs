@@ -23,7 +23,6 @@ curl --get 'https://www.nodeloc.com/api/v1/search' \
 | 游客阅读 | 可直接调用标为「公开」的接口。Node 和主题的可见性仍按当前读者判断。 |
 | 已登录的浏览器 | 同源请求使用 `nl_session` Cookie。跨站网页发起的写请求可能返回 `403 cross_origin`。 |
 | NodeLoc 原生客户端 | 发送 `Authorization: Bearer <session_token>`。该令牌代表一次用户会话。请求同时带有会话 Cookie 时，服务端优先读取 Cookie。 |
-| 后台操作 | 使用有相应权限的用户会话。路由可能要求管理员身份或指定权限，处理函数还可能检查资源所有权、Node 角色或近期身份验证。 |
 
 登录、两步验证和注销的请求与响应见[账号与会话](/api-reference/v1/accounts)。第三方网站接入账号登录请使用[开放登录](/api-reference/introduction)。商户创建订单请使用[支付接口](/api-reference/payment)。小程序使用独立的[小程序接口与凭据](/miniprogram/introduction)。
 
@@ -59,4 +58,4 @@ curl --get 'https://www.nodeloc.com/api/v1/search' \
 - [Node、主题与回复](/api-reference/v1/content)介绍浏览、分页和发布。
 - [搜索、上传与通知](/api-reference/v1/client-workflows)提供搜索翻页、上传文件和订阅未读数的请求示例。
 - [私信与聊天](/api-reference/v1/inbox)说明如何区分会话与消息编号、获取消息历史并标记已读。
-- [路由索引](/api-reference/v1/routes)按模块列出每个 HTTP 方法、路径和入口权限，包括后台与服务商回调。
+- [路由索引](/api-reference/v1/routes)按模块列出社区客户端和集成服务所用的接口、路径及访问权限。

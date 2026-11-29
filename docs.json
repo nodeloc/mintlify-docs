@@ -98,10 +98,7 @@
                       "api-reference/v1/routes/publishing",
                       "api-reference/v1/routes/discovery",
                       "api-reference/v1/routes/participation",
-                      "api-reference/v1/routes/integrations",
-                      "api-reference/v1/routes/staff-community",
-                      "api-reference/v1/routes/staff-commerce",
-                      "api-reference/v1/routes/staff-operations"
+                      "api-reference/v1/routes/integrations"
                     ]
                   }
                 ]
@@ -217,10 +214,7 @@
                       "en/api-reference/v1/routes/publishing",
                       "en/api-reference/v1/routes/discovery",
                       "en/api-reference/v1/routes/participation",
-                      "en/api-reference/v1/routes/integrations",
-                      "en/api-reference/v1/routes/staff-community",
-                      "en/api-reference/v1/routes/staff-commerce",
-                      "en/api-reference/v1/routes/staff-operations"
+                      "en/api-reference/v1/routes/integrations"
                     ]
                   }
                 ]

@@ -23,7 +23,6 @@ curl --get 'https://www.nodeloc.com/api/v1/search' \
 | Guest reader | Call routes marked **Public** directly. Node and topic visibility still depends on the reader. |
 | Signed-in browser | Same-origin requests use the `nl_session` cookie. Cross-site browser writes can return `403 cross_origin`. |
 | NodeLoc native client | Send `Authorization: Bearer <session_token>`. The token identifies a user session. If the request also includes a session cookie, the server reads the cookie first. |
-| Staff client | Use a session with the relevant privileges. A route may require an administrator or a named permission. The handler may also check ownership, the user's role in the Node, or recent identity verification. |
 
 For sign-in, two-factor authentication, and sign-out, see [Accounts and sessions](/en/api-reference/v1/accounts). Third-party websites can use [Open Login](/en/api-reference/introduction) to authenticate users. Merchants create orders through the [payment API](/en/api-reference/payment). Mini Apps have their own [API and credentials](/en/miniprogram/introduction).
 
@@ -59,4 +58,4 @@ Calling `GET /api/v1/search` without a search term returns `422`. With English a
 - [Nodes, topics, and replies](/en/api-reference/v1/content) covers browsing, pagination, and publishing.
 - [Search, uploads, and notifications](/en/api-reference/v1/client-workflows) shows how to page through search results, upload files, and stream unread counts.
 - [Direct messages and chat](/en/api-reference/v1/inbox) covers conversation IDs, message history, and read positions.
-- The [route index](/en/api-reference/v1/routes) lists HTTP methods, paths, and access requirements by module, including administration and provider callbacks.
+- The [route index](/en/api-reference/v1/routes) lists methods, paths, and access requirements for community clients and integrations.

@@ -3,7 +3,7 @@ title: "Topics and posts"
 description: "Topics, posts, drafts, tags, edit history, and reading progress"
 ---
 
-Paths are relative to `/api/v1`. Inputs list query parameters and JSON fields with their types where known. The success column shows status codes and selected top-level fields, including conditional fields. A slash between permissions means any one is sufficient. A dash means no inputs are listed here. Browse other modules in the [route index](/en/api-reference/v1/routes).
+Paths are relative to `/api/v1`. Inputs list query parameters and JSON fields with their types where known. The success column shows status codes and selected top-level fields, including conditional fields. A dash means no inputs are listed here. Browse other modules in the [route index](/en/api-reference/v1/routes).
 
 ## Topics, posts, and tags
 
@@ -47,7 +47,7 @@ Paths are relative to `/api/v1`. Inputs list query parameters and JSON fields wi
 
 | Method and path | Access | Inputs | Success |
 | --- | --- | --- | --- |
-| `GET /tags` | Public | Query `q`, `node`, `limit`, `all` | `200` `tags` |
+| `GET /tags` | Public | Query `q`, `node`, `limit` | `200` `tags` |
 | `PUT /tags/{name}/follow` | Session | — | `200` `name`, `following` |
 | `DELETE /tags/{name}/follow` | Session | — | `200` `name`, `following` |
 
@@ -63,13 +63,10 @@ Paths are relative to `/api/v1`. Inputs list query parameters and JSON fields wi
 | `PUT /topics/{id}/allow-repost` | Session | JSON `on` (boolean) | `204` |
 | `PUT /topics/{id}/dismissal` | Session | — | `204` |
 | `DELETE /topics/{id}/dismissal` | Session | — | `204` |
-| `PUT /topics/{id}/featured` | `topics.curate` | JSON `featured` (boolean) | `204` |
 | `GET /topics/{id}/hidden-blocks` | Public | Query `post_ids` | `200` `blocks` |
 | `GET /topics/{id}/log` | Public | Query `before` | `200` `entries`, `next_before` |
 | `POST /topics/{id}/merge` | Session | JSON `target_id` (integer), `reason` (string) | `200` `topic_id`, `post_number`, `moved` |
 | `GET /topics/{id}/merge-candidates` | Session | Query `q` | `200` `scope`, `source`, `topics` |
-| `POST /topics/{id}/move` | `topics.curate` | JSON `node` (string), `reason` (string), `note` (string), `penalty_points` (integer) | `204` |
-| `GET /topics/{id}/moves` | `topics.curate` | — | `200` `moves` |
 | `GET /topics/{id}/next-video` | Public | Query `provider` | `200` `video` |
 | `POST /topics/{id}/posts` | Session | JSON `raw` (string), `reply_to_post_number` (integer) | `201` `post`, `held` |
 | `GET /topics/{id}/related` | Public | Query `kind`, `offset` | `200` `topics`, `next_offset` |
