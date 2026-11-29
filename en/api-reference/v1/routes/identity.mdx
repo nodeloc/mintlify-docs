@@ -56,6 +56,8 @@ Paths are relative to `/api/v1`. Inputs list query parameters and JSON fields wi
 | `GET /me/status` | Session | — | `200` `status`, `me` |
 | `PUT /me/status` | Session | JSON `emoji` (string), `text` (string), `clear` (string), `until` (RFC 3339), `pause` (boolean) | `200` `status` |
 | `DELETE /me/status` | Session | — | `204` |
+| `PUT /me/title` | Session | JSON `key` (string) | `200` `titles`, `count`, `pick`, `shown` |
+| `GET /me/titles` | Session | — | `200` `titles`, `count`, `pick`, `shown` |
 | `GET /me/two-factor` | Session | — | `200` `enabled`, `backup_codes_left` |
 | `POST /me/two-factor` | Session | — | `200` `secret`, `uri` |
 | `PUT /me/two-factor` | Session | JSON `code` (string) | `200` `backup_codes` |

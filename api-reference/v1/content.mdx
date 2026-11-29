@@ -103,6 +103,9 @@ curl --silent --show-error --fail-with-body \
       "id": 6,
       "post_number": 1,
       "reply_to_post_number": null,
+      "author_title": "独立开发者",
+      "author_title_style": {"color": "#00573b", "bg": "#e6f4ee", "effect": "gold"},
+      "author_title_source": "personal",
       "kind": "post",
       "html": "<p>想找一台用来跑探针的小机器，有什么推荐？</p>"
     }
@@ -116,6 +119,8 @@ curl --silent --show-error --fail-with-body \
 ```
 
 只查看回帖时，使用 `GET /api/v1/topics/{id}/replies?sort=best&offset=0&limit=10`。它排除首帖和系统操作记录，`sort` 支持 `best`、`new`、`old` 和 `controversial`。继续翻页时使用 `next_offset`，末页省略该字段。
+
+首帖和回复均用 `author_title` 和 `author_title_style` 渲染作者头衔。若 `author_title_source` 为 `tier` 且作者栏已显示段位标识，则省略重复头衔。配色和动效见[显示头衔](/api-reference/v1/display-titles)。
 
 ## 发布主题
 

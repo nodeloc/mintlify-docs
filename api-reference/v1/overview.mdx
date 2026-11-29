@@ -5,6 +5,8 @@ description: "从一个公开请求开始，了解 NodeLoc 社区 API 的会话�
 
 NodeLoc 网页和原生 App 通过同一套 API 读取 Node、发布主题和管理账号。官方站点的基础地址为 `https://www.nodeloc.com/api/v1`。自托管时替换域名，接口路径无需添加界面语言前缀。
 
+**2026 年 11 月 30 日 · App 接口更新**　个人资料现返回正在显示的头衔。App 可读取底色和新动效名，按来源避免重复显示段位，并接入查询和设置头衔的两个新接口。详见[显示头衔开发指南](/api-reference/v1/display-titles)。
+
 ## 第一个请求
 
 下面的请求无需登录。返回的 `tags` 数组中，每个结果都包含标签名 `name`、显示名称 `label` 和主题数 `topic_count`。没有匹配项时数组为空。

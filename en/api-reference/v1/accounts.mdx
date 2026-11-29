@@ -85,7 +85,9 @@ This partial response shows the commonly used fields.
     "role": "user",
     "trust_level": 0,
     "tier_name": "青铜",
-    "title": null,
+    "title": "Bronze",
+    "title_style": {"color": "#92400e", "bg": "#f1e3d6"},
+    "title_source": "tier",
     "created_at": "2026-10-12T08:00:00Z",
     "locale": "en",
     "email": "alex@example.test",
@@ -99,6 +101,8 @@ This partial response shows the commonly used fields.
 ```
 
 `GET /api/v1/me/account` returns an `account` object with `phone`, `has_password`, `password_changed_at`, `created_at`, `pending_email`, and `cover_url`. For public profiles, `GET /api/v1/users/{username}` returns `user` and `stats`. If the user hides their level and reputation, responses to other viewers omit `trust_level`, `tier_name`, and `stats.votes_received`. An unknown user returns `404 not_found`.
+
+Read `user.title` from the profile for the member’s current display title. When `title_source` is `tier` and a tier badge is already visible, show the badge once. After sign-in or a profile edit, use `GET /api/v1/me` to refresh these display fields. See [Display titles](/en/api-reference/v1/display-titles) for styles and the title picker.
 
 Use `PUT /api/v1/me` to edit a profile. Read the current profile first and send each value you want to keep. An omitted field or empty string clears the corresponding value. The request field is `bio`, and the raw text in the read response is `bio_raw`.
 

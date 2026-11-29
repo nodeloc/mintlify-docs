@@ -1,0 +1,68 @@
+---
+title: "显示头衔"
+description: "App 开发者指南：读取个人资料和帖子作者的头衔、避免重复显示段位，并让用户选择名字旁的头衔。"
+---
+
+自 2026 年 11 月 30 日起，App 可以区分用户选来显示的头衔和单独的段位标识。个人资料、名片和帖子作者栏都应读取服务端返回的显示值。
+
+## 渲染个人资料与帖子
+
+| 显示位置 | 头衔文字 | 样式 | 来源 |
+| --- | --- | --- | --- |
+| `GET /api/v1/me` 或 `GET /api/v1/users/{username}` 的 `user` 对象 | `title` | `title_style` | `title_source` |
+| 主题详情、楼中楼和排序回复中的帖子对象，含主题首帖 | `author_title` | `author_title_style` | `author_title_source` |
+
+个人资料的 `title` 现在是该用户正在显示的头衔。两个来源字段的取值均为 `personal`（个人）、`group`（用户组）、`node`（Node）、`tier`（段位）或 `achievement`（成就徽章）。没有显示头衔时，文字、样式和来源均为 `null`。
+
+**段位去重**：只有当来源为 `tier`，且同一处已经绘制了段位标识，才省略旁边的头衔。如果对方隐藏了等级与声望，公开资料可能省略 `trust_level` 和 `tier_name`；此时照常展示对方选择的头衔。请用来源字段判断，两个本地化字符串即使相同也可能来自不同头衔。
+
+## 颜色与动效
+
+`title_style`、`author_title_style` 和头衔列表里的 `style` 使用同一结构。例如：
+
+```json
+{"color":"#00573b","bg":"#e6f4ee","effect":"gold"}
+```
+
+`color` 是字色，新增的 `bg` 是底色，两者均为六位十六进制颜色。三个字段都可省略，整个样式也可能为 `null`。未指定样式时使用 App 的默认配色；只有 `bg` 时，按底色深浅选用可读的黑色或白色文字。
+
+将旧动效名 `gold-flow` 更新为 `gold`。当前支持 `shimmer`、`gold`、`silver`、`rainbow`、`aurora`、`fire`、`ocean`。遇到不支持的动效，或用户开启「减少动态效果」时，静态显示头衔即可。
+
+## 获取我的头衔
+
+使用当前用户的[账号会话](/api-reference/v1/accounts)调用 `GET /api/v1/me/titles`。成功返回 `200`，一次列出全部可选头衔。下面是仅有段位头衔且已选中它的示例。
+
+```json
+{
+  "titles": [
+    {
+      "key": "tier",
+      "kind": "tier",
+      "text": "钻石",
+      "style": {"color": "#1e4e9a", "bg": "#dcebff"},
+      "source": "段位",
+      "note": "跟着当前段位变",
+      "source_label": "段位 · 跟着当前段位变",
+      "shown": true
+    }
+  ],
+  "count": 1,
+  "pick": "tier",
+  "shown": "tier"
+}
+```
+
+`count` 是可选头衔数量。`pick` 是用户保存的选择，顶层 `shown` 是当前生效的 `key`，没有时为 `null`。列表项的 `shown` 是布尔值，可用于标记当前生效项。用 `text` 和 `source_label` 渲染列表，用 `kind` 判断来源类型，用 `key` 提交选择。
+
+## 设置显示头衔
+
+向 `PUT /api/v1/me/title` 发送已登录用户的会话和 JSON 请求体。`key` 取自列表，例如选择段位时发送：
+
+```json
+{"key":"tier"}
+```
+
+- `{"key":"none"}` 隐藏头衔，此后顶层 `shown` 为 `null`。
+- `{"key":"auto"}` 恢复默认规则。默认优先使用个人头衔；没有个人头衔时，帖子和选择列表可使用当前展示用户组的头衔，个人资料的 `title` 则可为 `null`。
+- 成功返回 `200`，响应与 `GET /api/v1/me/titles` 结构相同。直接用响应刷新选择器即可。用户后来失去已选头衔时，下次读取会反映自动回退后的 `pick` 和 `shown`。
+- 两个接口未登录均返回 `401 unauthorized`。提交用户未拥有或已失效的 `key` 会返回 `422 invalid`，字段名为 `key`；重新读取列表即可展示当前可选项。

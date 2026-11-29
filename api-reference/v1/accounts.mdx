@@ -85,7 +85,9 @@ curl --fail-with-body --silent --show-error \
     "role": "user",
     "trust_level": 0,
     "tier_name": "青铜",
-    "title": null,
+    "title": "青铜",
+    "title_style": {"color": "#92400e", "bg": "#f1e3d6"},
+    "title_source": "tier",
     "created_at": "2026-10-12T08:00:00Z",
     "locale": "zh-CN",
     "email": "alex@example.test",
@@ -99,6 +101,8 @@ curl --fail-with-body --silent --show-error \
 ```
 
 `GET /api/v1/me/account` 返回 `account` 对象，包含 `phone`、`has_password`、`password_changed_at`、`created_at`、`pending_email` 和 `cover_url`。公开资料用 `GET /api/v1/users/{username}`，返回 `user` 和 `stats`。当对方隐藏等级与声望时，其他读者的响应会省略 `trust_level`、`tier_name` 和 `stats.votes_received`。不存在的用户返回 `404 not_found`。
+
+个人资料的 `user.title` 是当前显示的头衔。如果 `title_source` 为 `tier` 且已绘制段位标识，只显示一次段位。登录或修改资料后，可用 `GET /api/v1/me` 刷新这些显示字段。样式和头衔选择器见[显示头衔](/api-reference/v1/display-titles)。
 
 用 `PUT /api/v1/me` 更新资料。先取当前资料，并提交所有想保留的字段。空字符串或省略字段会清空对应内容。请求字段是 `bio`，读取时的原文是 `bio_raw`。
 

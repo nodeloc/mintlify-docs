@@ -86,6 +86,7 @@
                 "pages": [
                   "api-reference/v1/overview",
                   "api-reference/v1/accounts",
+                  "api-reference/v1/display-titles",
                   "api-reference/v1/content",
                   "api-reference/v1/client-workflows",
                   "api-reference/v1/inbox",
@@ -202,6 +203,7 @@
                 "pages": [
                   "en/api-reference/v1/overview",
                   "en/api-reference/v1/accounts",
+                  "en/api-reference/v1/display-titles",
                   "en/api-reference/v1/content",
                   "en/api-reference/v1/client-workflows",
                   "en/api-reference/v1/inbox",

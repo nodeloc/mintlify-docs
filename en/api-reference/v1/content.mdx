@@ -103,6 +103,9 @@ Excerpt from an anonymous topic detail response.
       "id": 6,
       "post_number": 1,
       "reply_to_post_number": null,
+      "author_title": "Independent developer",
+      "author_title_style": {"color": "#00573b", "bg": "#e6f4ee", "effect": "gold"},
+      "author_title_source": "personal",
       "kind": "post",
       "html": "<p>I’m looking for a small server for probes. Any recommendations?</p>"
     }
@@ -116,6 +119,8 @@ Excerpt from an anonymous topic detail response.
 ```
 
 For replies only, use `GET /api/v1/topics/{id}/replies?sort=best&offset=0&limit=10`. It excludes the first post and system action records. The supported sorts are `best`, `new`, `old`, and `controversial`. Pass `next_offset` as `offset` to continue. The last page omits `next_offset`.
+
+For the opening post and replies, render `author_title` with `author_title_style`. When `author_title_source` is `tier`, show the title only if the same author row has no separate tier badge. See [Display titles](/en/api-reference/v1/display-titles) for colors and effects.
 
 ## Publish a topic
 

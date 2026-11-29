@@ -56,6 +56,8 @@ description: "登录、账号设置、个人资料、移动端、导出与邀请
 | `GET /me/status` | 登录 | — | `200` `status`, `me` |
 | `PUT /me/status` | 登录 | JSON `emoji` (string), `text` (string), `clear` (string), `until` (RFC 3339), `pause` (boolean) | `200` `status` |
 | `DELETE /me/status` | 登录 | — | `204` |
+| `PUT /me/title` | 登录 | JSON `key` (string) | `200` `titles`, `count`, `pick`, `shown` |
+| `GET /me/titles` | 登录 | — | `200` `titles`, `count`, `pick`, `shown` |
 | `GET /me/two-factor` | 登录 | — | `200` `enabled`, `backup_codes_left` |
 | `POST /me/two-factor` | 登录 | — | `200` `secret`, `uri` |
 | `PUT /me/two-factor` | 登录 | JSON `code` (string) | `200` `backup_codes` |
