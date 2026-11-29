@@ -82,6 +82,31 @@
             "tab": "开发者文档",
             "groups": [
               {
+                "group": "社区 API v1",
+                "pages": [
+                  "api-reference/v1/overview",
+                  "api-reference/v1/accounts",
+                  "api-reference/v1/content",
+                  "api-reference/v1/client-workflows",
+                  "api-reference/v1/inbox",
+                  {
+                    "group": "路由参考",
+                    "pages": [
+                      "api-reference/v1/routes",
+                      "api-reference/v1/routes/identity",
+                      "api-reference/v1/routes/nodes",
+                      "api-reference/v1/routes/publishing",
+                      "api-reference/v1/routes/discovery",
+                      "api-reference/v1/routes/participation",
+                      "api-reference/v1/routes/integrations",
+                      "api-reference/v1/routes/staff-community",
+                      "api-reference/v1/routes/staff-commerce",
+                      "api-reference/v1/routes/staff-operations"
+                    ]
+                  }
+                ]
+              },
+              {
                 "group": "API 对接",
                 "pages": [
                   "api-reference/introduction",
@@ -175,6 +200,31 @@
           {
             "tab": "Developer Docs",
             "groups": [
+              {
+                "group": "Community API v1",
+                "pages": [
+                  "en/api-reference/v1/overview",
+                  "en/api-reference/v1/accounts",
+                  "en/api-reference/v1/content",
+                  "en/api-reference/v1/client-workflows",
+                  "en/api-reference/v1/inbox",
+                  {
+                    "group": "Route reference",
+                    "pages": [
+                      "en/api-reference/v1/routes",
+                      "en/api-reference/v1/routes/identity",
+                      "en/api-reference/v1/routes/nodes",
+                      "en/api-reference/v1/routes/publishing",
+                      "en/api-reference/v1/routes/discovery",
+                      "en/api-reference/v1/routes/participation",
+                      "en/api-reference/v1/routes/integrations",
+                      "en/api-reference/v1/routes/staff-community",
+                      "en/api-reference/v1/routes/staff-commerce",
+                      "en/api-reference/v1/routes/staff-operations"
+                    ]
+                  }
+                ]
+              },
               {
                 "group": "API Integration",
                 "pages": [

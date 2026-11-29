@@ -1,0 +1,89 @@
+---
+title: "Nodes and channels"
+description: "Node directories, members, moderators, discovery, and external channels"
+---
+
+Paths are relative to `/api/v1`. Inputs list query parameters and JSON fields with their types where known. The success column shows status codes and selected top-level fields, including conditional fields. A slash between permissions means any one is sufficient. A dash means no inputs are listed here. Browse other modules in the [route index](/en/api-reference/v1/routes).
+
+## Nodes and members
+
+### /nodes
+
+| Method and path | Access | Inputs | Success |
+| --- | --- | --- | --- |
+| `GET /nodes` | Public | Query `cursor`, `q`, `page`, `limit`, `per` | `200` `nodes`, `per_page`, `page`, `next_page`, `next_cursor` |
+| `POST /nodes` | Session | JSON `parent` (string), `slug` (string), `name` (string), `description` (string), `color` (string), `open_for_nodes` (boolean), `visibility` (string), `topic_policy` (string), `rules` (object[]), `logo_upload_id` (integer) | `201` `node` |
+| `GET /nodes/recommended` | Public | Query `limit` | `200` `nodes` |
+| `GET /nodes/slug-available` | Session | Query `slug`, `name` | `200` `slug`, `available`, `same_name` |
+| `GET /nodes/square` | Public | — | `200` `groups` |
+| `GET /nodes/{slug}` | Public | — | `200` `node`, `online_count`, `today_topics`, `moderators`, `widgets`, `banner_url`, `logo_dark_url`, `banner_dark_url`, `posting`, `rules`, `topic_template`, `permissions` |
+| `PUT /nodes/{slug}` | Session | JSON `name` (string), `description` (string), `color` (string), `topic_policy` (string), `reply_policy` (string), `visibility` (string) | `200` `node` |
+| `GET /nodes/{slug}/access` | Session | — | `200` `entries`, `groups` |
+| `PUT /nodes/{slug}/access` | Session | JSON `entries` (object[]) | `204` |
+| `PUT /nodes/{slug}/appearance` | Session | JSON `color` (string), `logo_upload_id` (integer), `banner_upload_id` (integer), `logo_dark_upload_id` (integer), `banner_dark_upload_id` (integer), `icon_text` (string), `banner_preset` (integer), `base_color` (string), `pin_color` (string), `tint_enabled` (boolean) | `204` |
+| `PUT /nodes/{slug}/automation` | Session | JSON `auto_close_hours` (integer), `private_after_hours` (integer), `solved_enabled` (boolean), `accept_reposts` (boolean), `min_topic_tier` (integer), `likes_no_rep` (boolean) | `200` `auto_close_hours`, `private_after_hours`, `solved_enabled`, `accept_reposts`, `min_topic_tier`, `likes_no_rep` |
+| `POST /nodes/{slug}/certification` | Session | JSON `note` (string) | `204` |
+| `PUT /nodes/{slug}/details` | Session | JSON `name` (string), `description` (string), `member_label` (string), `online_label` (string) | `200` `node` |
+| `PUT /nodes/{slug}/favorite` | Session | — | `200` `favorite` |
+| `DELETE /nodes/{slug}/favorite` | Session | — | `200` `favorite` |
+| `GET /nodes/{slug}/flairs` | Public | — | `200` `flairs` |
+| `POST /nodes/{slug}/flairs` | Session | JSON `text` (string), `color` (string), `style` (string), `icon` (string), `mod_only` (boolean), `grant_app` (string), `position` (integer) | `201` `flair` |
+| `PUT /nodes/{slug}/flairs/{id}` | Session | JSON `text` (string), `color` (string), `style` (string), `icon` (string), `mod_only` (boolean), `grant_app` (string), `position` (integer) | `200` `flair` |
+| `DELETE /nodes/{slug}/flairs/{id}` | Session | — | `204` |
+| `GET /nodes/{slug}/invitees` | Session | Query `q` | `200` `users` |
+| `POST /nodes/{slug}/invitees` | Session | JSON `username` (string) | `200` `invited`, `existing` |
+| `GET /nodes/{slug}/invites` | Session | Query `before` | `200` `invites`, `next_before` |
+| `POST /nodes/{slug}/invites` | Session | JSON `max_uses` (integer), `days` (integer), `expires_in` (integer), `requires_review` (boolean), `replace` (string) | `201` `invite` |
+| `GET /nodes/{slug}/invites/mine` | Session | — | `200` `invite` |
+| `DELETE /nodes/{slug}/invites/{id}` | Session | — | `204` |
+| `GET /nodes/{slug}/join-requests` | Session | — | `200` `requests` |
+| `POST /nodes/{slug}/join-requests` | Session | JSON `reason` (string) | `204` |
+| `POST /nodes/{slug}/join-requests/{id}` | Session | JSON `approve` (boolean) | `204` |
+| `GET /nodes/{slug}/manage` | Session | — | `200` `archived`, `role`, `can_edit`, `is_staff`, `is_admin`, `can_transfer`, `node`, `rules`, `moderators`, `pending_transfer` |
+| `GET /nodes/{slug}/members` | Session | Query `offset`, `q`, `role` | `200` `members`, `next_offset` |
+| `DELETE /nodes/{slug}/members/{user_id}` | Session | — | `204` |
+| `PUT /nodes/{slug}/members/{user_id}/flair` | Session | JSON `flair_id` (integer) | `204` |
+| `PUT /nodes/{slug}/membership` | Session | — | `204` |
+| `DELETE /nodes/{slug}/membership` | Session | — | `204` |
+| `GET /nodes/{slug}/mod-log` | Session | Query `before` | `200` `logs`, `next_before` |
+| `PUT /nodes/{slug}/moderators/{user_id}` | Session | — | `204` |
+| `DELETE /nodes/{slug}/moderators/{user_id}` | Session | — | `204` |
+| `PUT /nodes/{slug}/notification` | Session | JSON `level` (string) | `200` `level`, `muted` |
+| `PUT /nodes/{slug}/owner` | Session | JSON `user_id` (integer) | `200` `pending` |
+| `DELETE /nodes/{slug}/owner` | Session | — | `204` |
+| `POST /nodes/{slug}/owner/answer` | Session | JSON `accept` (boolean) | `204` |
+| `GET /nodes/{slug}/restrictions` | Session | — | `200` `restrictions` |
+| `POST /nodes/{slug}/restrictions` | Session | JSON `username` (string), `kind` (string), `reason` (string), `days` (integer), `delete_recent_hours` (integer), `notify` (boolean), `on_conflict` (string) | `204` |
+| `PUT /nodes/{slug}/restrictions/{user_id}` | Session | JSON `kind` (string), `reason` (string), `days` (integer), `delete_recent_hours` (integer), `notify` (boolean), `on_conflict` (string) | `204` |
+| `DELETE /nodes/{slug}/restrictions/{user_id}` | Session | — | `204` |
+| `PUT /nodes/{slug}/rules` | Session | JSON `rules` (object[]) | `200` `rules` |
+| `PUT /nodes/{slug}/slow-mode` | Session | JSON `seconds` (integer) | `204` |
+| `GET /nodes/{slug}/stats` | Session | — | `200` `week`, `daily` |
+| `PUT /nodes/{slug}/tag-policy` | Session | JSON `min_tags` (integer), `restricted` (boolean), `options` (string[]) | `200` `min_tags`, `restricted`, `options` |
+| `PUT /nodes/{slug}/topic-template` | Session | JSON `template` (string) | `204` |
+| `GET /nodes/{slug}/widgets` | Session | — | `200` `widgets`, `image_urls`, `nodes`, `suggestions`, `rules`, `tags`, `limits`, `types` |
+| `PUT /nodes/{slug}/widgets` | Session | JSON `widgets` (object[]) | `200` `widgets` |
+
+### Other endpoints
+
+| Method and path | Access | Inputs | Success |
+| --- | --- | --- | --- |
+| `GET /node-options` | Public | Query `q` | `200` `nodes` |
+| `GET /node-parents` | Session | Query `q` | `200` `nodes` |
+| `GET /node-picker` | Session | Query `mode`, `q`, `exclude` | `200` `nodes` |
+| `GET /node-picker/{slug}` | Session | Query `mode`, `exclude` | `200` `node`, `rules`, `topic_template`, `profile`, `posting` |
+| `GET /node-sections` | Public | Query `q` | `200` `nodes` |
+| `POST /onboarding/nodes` | Session | JSON `nodes` (string[]) | `200` `joined` |
+
+## External channel links
+
+| Method and path | Access | Inputs | Success |
+| --- | --- | --- | --- |
+| `GET /nodes/{slug}/channels` | Session | — | `200` `channels`, `posters`, `platforms`, `poll_minutes`, `poll_range`, `max_channels` |
+| `POST /nodes/{slug}/channels` | Session | JSON `kind` (string), `name` (string), `source` (string), `post_as` (string), `title_prefix` (string), `tags` (string[]), `daily_limit` (integer), `review` (boolean), `embed` (boolean), `enabled` (boolean), `backfill` (integer), `poll_minutes` (integer) | `201` `channel` (includes `secret` when creating a webhook) |
+| `POST /nodes/{slug}/channels/check` | Session | JSON `kind` (string), `source` (string) | `200` `problem`, `found` |
+| `PUT /nodes/{slug}/channels/{id}` | Session | JSON `kind` (string), `name` (string), `source` (string), `post_as` (string), `title_prefix` (string), `tags` (string[]), `daily_limit` (integer), `review` (boolean), `embed` (boolean), `enabled` (boolean), `backfill` (integer), `poll_minutes` (integer) | `200` `channel` |
+| `DELETE /nodes/{slug}/channels/{id}` | Session | — | `204` |
+| `GET /nodes/{slug}/channels/{id}/items` | Session | Query `limit` | `200` `items` |
+| `POST /nodes/{slug}/channels/{id}/secret` | Session | — | `200` `secret`, `webhook_url` |
+| `POST /nodes/{slug}/channels/{id}/sync` | Session | — | `200` `new`, `problem` |

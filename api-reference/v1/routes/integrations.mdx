@@ -1,0 +1,87 @@
+---
+title: "交易与应用接入"
+description: "担保交易、推广、钱包、商户及开放登录应用管理"
+---
+
+路径相对于 `/api/v1`。请求栏列出常用查询参数、JSON 字段及数据类型。成功栏列出状态码和部分顶层字段；可选字段随请求和账号权限变化。权限列中的多个权限满足任一项即可。破折号表示此表未列参数。完整分组见[路由索引](/api-reference/v1/routes)。
+
+本节列出站内应用与订单管理接口。第三方登录协议 `/oauth-provider/*` 及服务发现见[开放登录](/api-reference/introduction)，商户向 `/payment/*` 发送签名请求的方式见[能量支付](/api-reference/payment)。
+
+## 担保交易
+
+| 方法与路径 | 入口权限 | 请求参数 | 成功响应 |
+| --- | --- | --- | --- |
+| `GET /posts/{id}/trade` | 公开 | — | `200` `trade` |
+| `POST /posts/{id}/trade` | 登录 | JSON `kind` (string), `unit_price_cents` (integer), `quantity` (integer), `delivery` (string), `allow_bargain` (boolean), `seller_pays_fee` (boolean) | `201` `trade` |
+| `DELETE /trade-offers/{id}` | 登录 | — | `204` |
+| `POST /trade-offers/{id}/accept` | 登录 | 必填请求头 `Idempotency-Key`（1–100 字节） | `201` `order` |
+| `POST /trade-offers/{id}/reject` | 登录 | — | `204` |
+| `GET /trade-orders` | 登录 | 查询 `before`, `tab`, `status`, `limit` | `200` `orders`, `next_before`, `pay_types` （第一页另有 `summary`、`counts`） |
+| `GET /trade-orders/{id}` | 登录 | — | `200` `order` |
+| `POST /trade-orders/{id}/cancel` | 登录 | JSON `reason` (string) | `200` `order` |
+| `POST /trade-orders/{id}/confirm` | 登录 | — | `200` `order` |
+| `POST /trade-orders/{id}/dispute` | 登录 | JSON `reason` (string), `image_upload_ids` (integer[]) | `200` `order` |
+| `PUT /trade-orders/{id}/dispute/response` | 登录 | JSON `response` (string), `image_upload_ids` (integer[]) | `200` `order` |
+| `POST /trade-orders/{id}/remind` | 登录 | — | `204` |
+| `POST /trade-orders/{id}/ship` | 登录 | JSON `delivery_info` (string) | `200` `order` |
+| `PATCH /trades/{id}` | 登录 | JSON `kind` (string), `unit_price_cents` (integer), `quantity` (integer), `delivery` (string), `allow_bargain` (boolean), `seller_pays_fee` (boolean) | `200` `trade` |
+| `POST /trades/{id}/close` | 登录 | — | `204` |
+| `POST /trades/{id}/offers` | 登录 | JSON `unit_price_cents` (integer), `quantity` (integer), `note` (string) | `201` `offer` |
+| `POST /trades/{id}/orders` | 登录 | JSON `quantity` (integer) · 必填请求头 `Idempotency-Key`（1–100 字节） | `201` `order` |
+
+## 推广、订单与钱包
+
+| 方法与路径 | 入口权限 | 请求参数 | 成功响应 |
+| --- | --- | --- | --- |
+| `POST /points/topups` | 登录 | JSON `amount_cents` (integer) | `201` `order` |
+| `GET /promo/ads` | 公开 | 查询 `placement` | `200` `ads`, `feed_interval` |
+| `PUT /promo/ads/{id}` | 登录 | JSON `name` (string), `excerpt` (string), `url` (string), `headlines` (string[]), `image_upload_ids` (integer[]) | `200` `ad` |
+| `DELETE /promo/ads/{id}` | 登录 | — | `204` |
+| `POST /promo/ads/{id}/click` | 公开 | — | `204` |
+| `POST /promo/ads/{id}/hide` | 登录 | — | `204` |
+| `PUT /promo/ads/{id}/paused` | 登录 | JSON `paused` (boolean) | `204` |
+| `POST /promo/ads/{id}/report` | 登录 | JSON `reason` (string) | `204` |
+| `POST /promo/checkout` | 登录 | JSON `product_type` (string), `months` (integer), `name` (string), `ad_size` (string), `excerpt` (string), `url` (string), `headlines` (string[]), `image_upload_ids` (integer[]), `website_url` (string), `logo_upload_id` (integer), `intro` (string), `cert_node_id` (integer), `coupon_code` (string) | `201` `order` |
+| `POST /promo/coupons/quote` | 登录 | JSON `code` (string), `product_type` (string), `ad_size` (string), `months` (integer), `purpose` (string), `target_id` (integer) | `200` `quote` |
+| `POST /promo/impressions` | 公开 | JSON `ids` (integer[]) | `204` |
+| `PUT /promo/merchant` | 登录 | JSON `name` (string), `website_url` (string), `intro` (string), `logo_upload_id` (integer), `card` (object) | `200` `merchant` |
+| `GET /promo/merchants` | 公开 | — | `200` `merchants`, `categories`, `glyphs` |
+| `GET /promo/my` | 登录 | — | `200` `merchant`, `nodes`, `ads`, `orders` |
+| `GET /promo/orders/{number}` | 登录 | — | `200` `order` |
+| `POST /promo/orders/{number}/pay` | 登录 | JSON `pay_type` (string) · `pay_type` 可选 `alipay` 或 `usdt` | `200` `pay_type`, `pay_info`, `order_number` （返回的 `pay_type` 指示下一步，如 `free` 或 `jump`） |
+| `GET /promo/pricing` | 公开 | — | `200` `pricing`, `capacity`, `pay_types` |
+| `GET /promo/referral` | 登录 | 查询 `page` | `200` `referral`, `commissions` |
+| `POST /promo/referral/join` | 登录 | — | `204` |
+| `POST /promo/renew` | 登录 | JSON `product_type` (string), `target_id` (integer), `months` (integer), `coupon_code` (string) | `201` `order` |
+| `GET /promo/withdrawals` | 登录 | 查询 `source`, `page` | `200` `withdrawals` |
+| `POST /promo/withdrawals` | 登录 | JSON `amount_cents` (integer), `wallet_address` (string) | `201` `withdrawal` |
+| `GET /wallet` | 登录 | 查询 `page`, `direction` | `200` `wallet`, `entries`, `withdrawals`, `per_page` |
+| `POST /wallet/withdrawals` | 登录 | JSON `amount_cents` (integer), `wallet_address` (string) | `201` `withdrawal` |
+
+## 支付接入
+
+| 方法与路径 | 入口权限 | 请求参数 | 成功响应 |
+| --- | --- | --- | --- |
+| `GET /pay/apps` | 登录 | — | `200` `apps` |
+| `POST /pay/apps` | 登录 | JSON `name` (string), `website_url` (string), `callback_url` (string), `description` (string), `merchant_public_key` (string), `exchange_rate` (string), `currency` (string) | `201` `app` （创建响应含一次性显示的 `app.token`） |
+| `GET /pay/apps/{id}` | 登录 | — | `200` `app` |
+| `PUT /pay/apps/{id}` | 登录 | JSON `name` (string), `website_url` (string), `callback_url` (string), `description` (string), `merchant_public_key` (string), `exchange_rate` (string), `currency` (string) | `200` `app` |
+| `DELETE /pay/apps/{id}` | 登录 | — | `204` |
+| `POST /pay/apps/{id}/keypair` | 登录 | — | `200` `private_key`, `public_key` |
+| `POST /pay/apps/{id}/md5-key` | 登录 | — | `200` `epay_md5_key` |
+| `GET /pay/apps/{id}/orders` | 登录 | 查询 `status` | `200` `orders`, `pending_30d`, `refunded_30d` |
+| `POST /pay/apps/{id}/orders/{tx}/refund` | 登录 | — | `200` `transaction_id`, `status` |
+| `POST /pay/apps/{id}/token` | 登录 | — | `200` `token` |
+
+## 开放登录应用
+
+| 方法与路径 | 入口权限 | 请求参数 | 成功响应 |
+| --- | --- | --- | --- |
+| `GET /oauth/apps` | 登录 | — | `200` `apps` |
+| `POST /oauth/apps` | 登录 | JSON `name` (string), `description` (string), `website_url` (string), `redirect_uris` (string[]), `scopes` (string[]), `min_trust_level` (integer) | `201` `app` （创建响应含一次性显示的 `app.client_secret`） |
+| `GET /oauth/apps/{id}` | 登录 | — | `200` `app` |
+| `PUT /oauth/apps/{id}` | 登录 | JSON `name` (string), `description` (string), `website_url` (string), `redirect_uris` (string[]), `scopes` (string[]), `min_trust_level` (integer) | `200` `app` |
+| `DELETE /oauth/apps/{id}` | 登录 | — | `204` |
+| `POST /oauth/apps/{id}/secret` | 登录 | — | `200` `client_secret` |
+| `GET /oauth/grants` | 登录 | — | `200` `grants` |
+| `DELETE /oauth/grants/{id}` | 登录 | — | `204` |

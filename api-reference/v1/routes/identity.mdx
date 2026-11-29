@@ -1,0 +1,134 @@
+---
+title: "账号与设备"
+description: "登录、账号设置、个人资料、移动端、导出与邀请"
+---
+
+路径相对于 `/api/v1`。请求栏列出常用查询参数、JSON 字段及数据类型。成功栏列出状态码和部分顶层字段；可选字段随请求和账号权限变化。权限列中的多个权限满足任一项即可。破折号表示此表未列参数。完整分组见[路由索引](/api-reference/v1/routes)。
+
+## 账号、会话与权限
+
+### /auth
+
+| 方法与路径 | 入口权限 | 请求参数 | 成功响应 |
+| --- | --- | --- | --- |
+| `POST /auth/app/exchange` | 公开 | JSON `code` (string), `code_verifier` (string), `device` (string) | `200` `user`, `token` |
+| `POST /auth/apple/native` | 公开 | JSON `identity_token` (string), `nonce` (string), `name` (string), `device` (string) · 需启用 Apple 登录 | `200` `user`, `token` |
+| `POST /auth/login` | 公开 | JSON `login` (string), `password` (string), `code` (string), `device` (string), `remember` (boolean), `trust_device` (boolean), `captcha` (string) | `200` `user`, `token`, `trust_token` （原生客户端可获 `token`，新建可信设备时还可获 `trust_token`） |
+| `POST /auth/logout` | 公开 | — | `204` |
+| `POST /auth/passkey` | 公开 | JSON `challenge_id` (string), `credential` (JSON), `device` (string) | `200` `user`, `token` （仅原生客户端可获 `token`） |
+| `POST /auth/passkey/begin` | 公开 | — | `200` `challenge_id`, `options` |
+| `POST /auth/password-reset` | 公开 | JSON `email` (string), `captcha` (string) | `204` |
+| `PUT /auth/password-reset` | 公开 | JSON `token` (string), `password` (string) | `204` |
+| `GET /auth/providers` | 公开 | — | `200` `providers`, `apple_native` |
+| `POST /auth/register` | 公开 | JSON `username` (string), `name` (string), `email` (string), `password` (string), `invite_code` (string), `device` (string), `reason` (string), `captcha` (string), `email_code` (string) | `201` `user`, `pending_approval`, `email_verified`, `logged_in`, `token` （仅原生客户端在 `logged_in` 为真时可获 `token`） |
+| `POST /auth/register/email-code` | 公开 | JSON `email` (string), `captcha` (string) | `204` |
+| `GET /auth/username-check` | 公开 | 查询 `username` | `200` `ok` |
+| `POST /auth/verify-email` | 公开 | JSON `token` (string) | `204` |
+| `POST /auth/verify-email/resend` | 公开 | JSON `email` (string) | `204` |
+
+### /me
+
+| 方法与路径 | 入口权限 | 请求参数 | 成功响应 |
+| --- | --- | --- | --- |
+| `GET /me` | 登录 | — | `200` `user` |
+| `PUT /me` | 登录 | JSON `name` (string), `bio` (string), `website` (string), `location` (string) | `200` `user` |
+| `GET /me/account` | 登录 | — | `200` `account` |
+| `POST /me/email` | 登录 | JSON `email` (string), `password` (string) | `202` `pending_email` |
+| `GET /me/groups` | 登录 | — | `200` `groups`, `primary_group_id` |
+| `GET /me/identities` | 登录 | — | `200` `identities`, `has_password` |
+| `DELETE /me/identities/{provider}` | 登录 | — | `204` |
+| `POST /me/onboarded` | 登录 | — | `204` |
+| `GET /me/passkeys` | 登录 | — | `200` `passkeys` |
+| `POST /me/passkeys` | 登录 | JSON `challenge_id` (string), `name` (string), `credential` (JSON) | `201` `passkey` |
+| `POST /me/passkeys/begin` | 登录 | — | `200` `challenge_id`, `options` |
+| `PUT /me/passkeys/{id}` | 登录 | JSON `name` (string) | `204` |
+| `DELETE /me/passkeys/{id}` | 登录 | — | `204` |
+| `PUT /me/password` | 登录 | JSON `current_password` (string), `new_password` (string) | `204` |
+| `GET /me/permissions` | 登录 | — | `200` `permissions`, `limits`, `subjects` |
+| `PUT /me/phone` | 登录 | JSON `phone` (string) | `204` |
+| `PUT /me/primary-group` | 登录 | JSON `group_id` (integer) | `204` |
+| `POST /me/reauth` | 登录 | JSON `password` (string), `code` (string) | `200` `verified_until` |
+| `GET /me/sessions` | 登录 | — | `200` `sessions` |
+| `DELETE /me/sessions` | 登录 | — | `200` `revoked` |
+| `DELETE /me/sessions/{id}` | 登录 | — | `204` |
+| `GET /me/settings` | 登录 | — | `200` `settings`, `delivery`, `notify_defaults` |
+| `PUT /me/settings` | 登录 | JSON `notify` (object), `allow_messages` (boolean), `message_policy` (string), `mention_policy` (string), `allow_follow` (boolean), `search_index` (boolean), `show_upvotes` (boolean), `show_joined_nodes` (boolean), `show_online` (boolean), `show_level` (boolean), `show_adult` (boolean), `digest` (string), `show_signatures` (boolean), `node_tint` (boolean), `signature` (string), `topic_list_load` (string), `feed_view` (string), `home_sort` (string), `history_paused` (boolean), `palette_light` (JSON), `palette_dark` (JSON), `delivery` (object), `notify_reset` (boolean) | `200` `settings`, `delivery`, `notify_defaults` |
+| `GET /me/status` | 登录 | — | `200` `status`, `me` |
+| `PUT /me/status` | 登录 | JSON `emoji` (string), `text` (string), `clear` (string), `until` (RFC 3339), `pause` (boolean) | `200` `status` |
+| `DELETE /me/status` | 登录 | — | `204` |
+| `GET /me/two-factor` | 登录 | — | `200` `enabled`, `backup_codes_left` |
+| `POST /me/two-factor` | 登录 | — | `200` `secret`, `uri` |
+| `PUT /me/two-factor` | 登录 | JSON `code` (string) | `200` `backup_codes` |
+| `DELETE /me/two-factor` | 登录 | JSON `code` (string) | `204` |
+| `POST /me/two-factor/backup-codes` | 登录 | JSON `code` (string) | `200` `backup_codes` |
+
+### /users
+
+| 方法与路径 | 入口权限 | 请求参数 | 成功响应 |
+| --- | --- | --- | --- |
+| `GET /users/{username}` | 公开 | — | `200` `user`, `stats` |
+
+### 其他接口
+
+| 方法与路径 | 入口权限 | 请求参数 | 成功响应 |
+| --- | --- | --- | --- |
+| `POST /group-requests/{id}/resolve` | 登录 | JSON `approve` (boolean) | `204` |
+| `GET /groups` | 公开 | — | `200` `groups` |
+| `GET /groups/{name}` | 公开 | — | `200` `group` |
+| `PUT /groups/{name}/about` | 登录 | JSON `description` (string) | `204` |
+| `POST /groups/{name}/join` | 登录 | JSON `reason` (string) | `200` `joined`, `pending` |
+| `GET /groups/{name}/members` | 公开 | 查询 `page`, `q` | `200` `members`, `more`, `page` |
+| `PUT /groups/{name}/members/{username}` | 登录 | JSON `owner` (boolean), `expires_at` (RFC 3339) | `204` |
+| `DELETE /groups/{name}/members/{username}` | 登录 | — | `204` |
+| `DELETE /groups/{name}/membership` | 登录 | — | `204` |
+| `GET /groups/{name}/requests` | 登录 | — | `200` `requests` |
+| `GET /invites` | 登录 | 查询 `limit` | `200` `invites` |
+| `POST /invites` | 登录 | — | `201` `invite` |
+| `GET /invites/code` | 登录 | — | `200` `invite_code` |
+| `PUT /invites/code` | 登录 | JSON `code` (string) | `200` `invite_code` |
+| `GET /invites/code/check` | 登录 | 查询 `code` | `200` `code`, `available`, `reason`, `message`, `own` |
+| `POST /invites/{code}/accept` | 登录 | JSON `note` (string) | `200` `state`, `node_id` |
+| `GET /mention-candidates` | 登录 | 查询 `q`, `near` | `200` `users`, `groups` |
+| `GET /palettes` | 公开 | — | `200` `light`, `dark` |
+| `GET /palettes/derive` | 公开 | 查询 `mode` | `200` `bg`, `text`, `accent`, `tokens`, `contrast`, `verdict` |
+| `GET /tiers` | 公开 | — | `200` `tiers` |
+
+## 移动客户端
+
+| 方法与路径 | 入口权限 | 请求参数 | 成功响应 |
+| --- | --- | --- | --- |
+| `GET /mobile/devices` | 登录 | — | `200` `devices` |
+| `POST /mobile/devices` | 登录 | JSON `platform` (string), `push_token` (string), `app_build` (integer), `name` (string) | `200` `device` |
+| `POST /mobile/devices/unregister` | 登录 | JSON `push_token` (string) | `204` |
+| `DELETE /mobile/devices/{id}` | 登录 | — | `204` |
+| `GET /mobile/flags` | 公开 | 查询 `platform`, `build` | `200` `flags` |
+| `GET /mobile/update` | 公开 | 查询 `platform`, `build` | `200` `latest`, `update_available`, `update_required` |
+
+## 个人数据导出
+
+| 方法与路径 | 入口权限 | 请求参数 | 成功响应 |
+| --- | --- | --- | --- |
+| `GET /me/export` | 登录 | — | `200` `export` |
+| `POST /me/export` | 登录 | — | `202` `export` |
+| `GET /me/export/{id}/download` | 登录 | — | `200` `application/zip` |
+
+## 新手任务
+
+| 方法与路径 | 入口权限 | 请求参数 | 成功响应 |
+| --- | --- | --- | --- |
+| `GET /me/onboarding` | 登录 | — | `200` `state`, `tier`, `steps`, `done`, `total`, `energy`, `rewarded`, `completed_at`, `upgrade_at`, `days_left`, `wait_days` |
+| `POST /me/onboarding/hint` | 登录 | JSON `kind` (string) | `200` `show`, `waiting`, `tier`, `days` |
+| `POST /me/onboarding/rules` | 登录 | — | `200` `state`, `tier`, `steps`, `done`, `total`, `energy`, `rewarded`, `completed_at`, `upgrade_at`, `days_left`, `wait_days` |
+
+## 邀请与推荐
+
+| 方法与路径 | 入口权限 | 请求参数 | 成功响应 |
+| --- | --- | --- | --- |
+| `POST /invites/friends/{id}/remind` | 登录 | — | `204` |
+| `GET /invites/me` | 登录 | — | `200` `overview`, `code`, `invite_code` |
+
+## 人机验证
+
+| 方法与路径 | 入口权限 | 请求参数 | 成功响应 |
+| --- | --- | --- | --- |
+| `GET /auth/captcha` | 公开 | — | `200` `enabled`, `switch`, `provider`, `site_key`, `script`, `actions`, `login_mode`, `login_after_failures`, `register_pass_seconds` |

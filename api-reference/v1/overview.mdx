@@ -1,0 +1,62 @@
+---
+title: "社区 API v1"
+description: "从一个公开请求开始，了解 NodeLoc 社区 API 的会话、权限、分页和错误响应。"
+---
+
+NodeLoc 网页和原生 App 通过同一套 API 读取 Node、发布主题和管理账号。官方站点的基础地址为 `https://www.nodeloc.com/api/v1`。自托管时替换域名，接口路径无需添加界面语言前缀。
+
+## 第一个请求
+
+下面的请求无需登录。返回的 `tags` 数组中，每个结果都包含标签名 `name`、显示名称 `label` 和主题数 `topic_count`。没有匹配项时数组为空。
+
+```bash
+curl --get 'https://www.nodeloc.com/api/v1/search' \
+  --header 'Accept: application/json' \
+  --data-urlencode 'q=linux' \
+  --data 'type=tags'
+```
+
+## 选择凭据
+
+| 调用场景 | 使用方式 |
+| --- | --- |
+| 游客阅读 | 可直接调用标为「公开」的接口。Node 和主题的可见性仍按当前读者判断。 |
+| 已登录的浏览器 | 同源请求使用 `nl_session` Cookie。跨站网页发起的写请求可能返回 `403 cross_origin`。 |
+| NodeLoc 原生客户端 | 发送 `Authorization: Bearer <session_token>`。该令牌代表一次用户会话。请求同时带有会话 Cookie 时，服务端优先读取 Cookie。 |
+| 后台操作 | 使用有相应权限的用户会话。路由可能要求管理员身份或指定权限，处理函数还可能检查资源所有权、Node 角色或近期身份验证。 |
+
+登录、两步验证和注销的请求与响应见[账号与会话](/api-reference/v1/accounts)。第三方网站接入账号登录请使用[开放登录](/api-reference/introduction)。商户创建订单请使用[支付接口](/api-reference/payment)。小程序使用独立的[小程序接口与凭据](/miniprogram/introduction)。
+
+## 请求和响应
+
+- JSON 请求使用 `Content-Type: application/json`。使用标准 JSON 解码器的接口只接受一个 JSON 值，并拒绝未声明的字段；请求体上限为 1 MiB。文件上传使用 multipart，通知推送使用 SSE。
+- `204 No Content` 没有响应体。其余成功响应的顶层字段由接口定义，例如搜索返回 `tags`，上传返回 `upload`。
+- 列表各自定义分页方式。把服务端提供的下一页游标原样传回，对应字段可能是 `next_cursor`、`next_after` 或 `next_before`。搜索使用 `page`。请按具体接口判断何时停止。
+- 转账、购买抽奖券和创建担保订单等接口要求 `Idempotency-Key` 请求头。同一笔操作重试时复用原键，新操作使用新键。路由表会标明需要该请求头的操作。
+- 可发送 `Accept-Language` 指定首选语言。错误提示适合直接展示，客户端逻辑应判断 `error.code`。
+
+## 处理错误
+
+省略搜索词调用 `GET /api/v1/search` 会返回 `422`。简体中文响应示例：
+
+```json
+{"error":{"code":"invalid","message":"请输入要搜索的内容","fields":{"q":"请输入要搜索的内容"}}}
+```
+
+| HTTP 状态 | 客户端如何处理 |
+| --- | --- |
+| `400` / `413` | 遇到 `invalid_json` 时检查字段、语法和多余内容。`body_too_large` 表示应缩小请求体。 |
+| `401` | 受保护接口返回 `unauthorized` 时需要有效会话。登录本身也会以 `401` 提示凭据错误或要求第二因素，须区分错误码。 |
+| `403` | 查看权限或账号状态。`reauth_required` 表示敏感操作需要重新验证身份。 |
+| `404` / `405` | 检查资源、可见性、路径及 HTTP 方法。 |
+| `409` / `422` | 分别表示状态冲突或校验失败。`error.fields` 存在时可按字段展示原因。 |
+| `429` | 收到 `Retry-After` 时，按响应头给出的秒数等待。 |
+| `500` | 记录响应头 `X-Request-Id`，便于站点管理员查找对应日志。 |
+
+## 按任务查阅
+
+- [账号与会话](/api-reference/v1/accounts)涵盖登录和会话生命周期。
+- [Node、主题与回复](/api-reference/v1/content)介绍浏览、分页和发布。
+- [搜索、上传与通知](/api-reference/v1/client-workflows)提供搜索翻页、上传文件和订阅未读数的请求示例。
+- [私信与聊天](/api-reference/v1/inbox)说明如何区分会话与消息编号、获取消息历史并标记已读。
+- [路由索引](/api-reference/v1/routes)按模块列出每个 HTTP 方法、路径和入口权限，包括后台与服务商回调。

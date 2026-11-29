@@ -1,0 +1,153 @@
+---
+title: "账号与会话"
+description: "使用 NodeLoc v1 API 登录、完成两步验证、修改个人资料和管理会话"
+---
+
+站点 API 使用 `/api/v1` 前缀，例如 `https://www.nodeloc.com/api/v1/me`。有请求体时，发送 `Content-Type: application/json` 和一个 JSON 对象。路径无需界面语言前缀。
+
+## 选择会话凭据
+
+| 客户端 | 鉴权方式 |
+| --- | --- |
+| 同源网页 | 登录成功后浏览器保存 `nl_session` Cookie，后续请求自动携带。Cookie 带 `HttpOnly` 和 `SameSite=Lax`，站点公开地址为 HTTPS 时启用 `Secure`。 |
+| 原生客户端 | 保存登录响应中的 `token`，后续发送 `Authorization: Bearer <token>`。在系统安全存储中保管令牌。 |
+
+两种凭据对应同类会话。发送其中一种即可。如果同时有非空的会话 Cookie 和 Bearer，服务端只取 Cookie，即使它已经失效。会话从创建起 60 天有效，日常活动不会续期。浏览器写请求须同源，服务端会检查浏览器发来的来源信息。普通原生客户端直接发 HTTPS 请求即可，无需另加 CSRF 令牌。
+
+通用 `/api/v1` 使用账号会话鉴权。[小程序开发 CLI](/miniprogram/quickstart) 的 `Api-Key` 用于应用平台接口。为第三方网站实现「使用 NodeLoc 登录」时，请使用[开放登录的 OAuth 2.0 / OpenID Connect 流程](/api-reference/introduction)，其访问令牌用于 OAuth 接口。
+
+## 使用密码登录
+
+向 `POST /api/v1/auth/login` 发送用户名或邮箱及密码。下面用示例值展示首次请求。
+
+```json
+{
+  "login": "alex@example.test",
+  "password": "<password>"
+}
+```
+
+| 字段 | 类型及用途 |
+| --- | --- |
+| `login` | 必填字符串，用户名或邮箱。 |
+| `password` | 必填字符串，账号密码。 |
+| `code` | 两步验证所需的六位验证码或一次性备用码。用字符串保留开头的零。 |
+| `trust_device` | 布尔值。用户可在输入两步验证码时选择信任设备 30 天。 |
+| `captcha` | 字符串。站点要求人机验证时，传服务商返回的验证令牌。 |
+| `device` | 可选字符串，客户端设备标识。 |
+| `remember` | 可选布尔值，默认 `true`。设为 `false` 时，浏览器使用关闭时过期的会话 Cookie。服务端会话期限不变。 |
+
+成功为 HTTP `200`，包含 `user` 并设置会话 Cookie。当原生请求没有 `Sec-Fetch-Mode` 时，JSON 还包含会话 `token`。浏览器保留 Cookie 即可。以下是原生客户端的成功响应。
+
+```json
+{
+  "user": {
+    "id": 42,
+    "username": "alex",
+    "name": "Alex",
+    "role": "user",
+    "trust_level": 0,
+    "tier_name": "青铜",
+    "title": null,
+    "created_at": "2026-10-12T08:00:00Z",
+    "locale": "zh-CN"
+  },
+  "token": "<session-token>"
+}
+```
+
+### 处理两步验证与人机验证
+
+1. 收到 HTTP `401` 且 `error.code` 为 `second_factor_required` 时，提示用户输入验证器验证码或备用码。再次调用同一登录接口，并提交原来的 `login`、`password` 和这次的 `code`。错误或已用过的验证码返回 `second_factor_invalid`。
+2. 用户填入验证码并选择信任设备时，一并发送 `"trust_device": true`。信任成功后，网页收到受信设备 Cookie，原生客户端还收到 JSON 字段 `trust_token`。该令牌 30 天内可用。之后登录同一账号时，原生客户端在 `X-Nodeloc-Trust` 请求头发送它，可在仍受信时省略 `code`。仍须提交密码。
+3. 用 `GET /api/v1/auth/captcha` 读取站点配置。启用时，读取 `provider`、`site_key`、`actions.login`、`login_mode` 和 `login_after_failures`。若返回 `captcha_required` 或 `captcha_invalid`，用指定服务商完成验证，把新令牌作为 `captcha` 一并提交。
+
+需要接入站点现有登录方式的原生应用可读 `GET /api/v1/auth/providers`。NodeLoc 的系统浏览器登录流程通过 `POST /api/v1/auth/app/exchange` 将浏览器回传的单次 `code` 换成会话，带上发起登录时 PKCE 对应的 `code_verifier`（如果发起时带了 challenge）。成功为 `200`，返回 `user` 和 `token`。登录码两分钟内有效，失效或校验失败返回 `400 invalid_code`，需要重新发起登录。
+
+## 查看或更新资料
+
+使用会话调用 `GET /api/v1/me`。原生客户端可以用以下方式发请求。令 `BASE_URL` 为站点地址，`NODELOC_SESSION_TOKEN` 为当前会话令牌。
+
+```bash
+curl --fail-with-body --silent --show-error \
+  --header "Authorization: Bearer $NODELOC_SESSION_TOKEN" \
+  "$BASE_URL/api/v1/me"
+```
+
+以下响应节选包含常用字段。
+
+```json
+{
+  "user": {
+    "id": 42,
+    "username": "alex",
+    "name": "Alex",
+    "role": "user",
+    "trust_level": 0,
+    "tier_name": "青铜",
+    "title": null,
+    "created_at": "2026-10-12T08:00:00Z",
+    "locale": "zh-CN",
+    "email": "alex@example.test",
+    "email_verified": true,
+    "bio_raw": "在写 Go。",
+    "website": "https://alex.example.test",
+    "location": "",
+    "avatar_url": null
+  }
+}
+```
+
+`GET /api/v1/me/account` 返回 `account` 对象，包含 `phone`、`has_password`、`password_changed_at`、`created_at`、`pending_email` 和 `cover_url`。公开资料用 `GET /api/v1/users/{username}`，返回 `user` 和 `stats`。当对方隐藏等级与声望时，其他读者的响应会省略 `trust_level`、`tier_name` 和 `stats.votes_received`。不存在的用户返回 `404 not_found`。
+
+用 `PUT /api/v1/me` 更新资料。先取当前资料，并提交所有想保留的字段。空字符串或省略字段会清空对应内容。请求字段是 `bio`，读取时的原文是 `bio_raw`。
+
+```json
+{
+  "name": "Alex",
+  "bio": "在写 **Go**。",
+  "website": "https://alex.example.test",
+  "location": "新加坡"
+}
+```
+
+昵称最多 50 字符，简介最多 3,000 字符，所在地最多 100 字符。网址最长 300 字节，以 `http://` 或 `https://` 开头。成功返回 `200` 和基础 `user` 对象。用 `GET /api/v1/me` 读取完整的新资料。字段无效时返回 `422 invalid`，错误对象的 `fields` 按请求字段名列出原因。
+
+## 敏感操作与会话管理
+
+收到 `403 reauth_required` 时，在当前会话下向 `POST /api/v1/me/reauth` 提交 `{"password":"<password>"}` 或 `{"code":"<one-time-code>"}`。成功返回 `200` 及 `verified_until`，当前会话在接下来 10 分钟内可重试原操作。两步验证设置也通过会话操作，`GET /api/v1/me/two-factor` 返回 `enabled` 和 `backup_codes_left`。`POST` 同一路径开始设置，返回用于验证器的 `secret` 和 `uri`。然后 `PUT` 同一路径并提交 `{"code":"<authenticator-code>"}`，成功启用并返回 10 个 `backup_codes`。密钥和备用码应只交给当前用户，勿记录在日志中。
+
+| 要做的事 | 请求 | 成功响应 |
+| --- | --- | --- |
+| 查看当前账号的有效会话 | `GET /api/v1/me/sessions` | `200`，返回 `sessions` 数组。 |
+| 注销指定会话 | `DELETE /api/v1/me/sessions/{id}` | `204`，空响应体。会话不存在或不属于本人时返回 `404 not_found`。 |
+| 注销其他会话 | `DELETE /api/v1/me/sessions` | `200`，例如 `{"revoked":2}`。保留本次请求的会话，也会清除该账号的受信设备。 |
+| 退出当前会话 | `POST /api/v1/auth/logout` | `204`，空响应体。服务端作废收到的会话令牌，并清除会话 Cookie。未携带会话时也返回 `204`。 |
+
+会话列表包含 `id`、`user_agent`、`ip`、`last_seen_at`、`created_at` 和 `current`。用数值 `id` 注销指定会话。原生客户端退出成功后，清除本机保存的会话令牌。
+
+## 错误处理
+
+根据 HTTP 状态和 `error.code` 选择后续操作。给用户显示 `message`，其文案会随语言或当前状态变化。
+
+```json
+{
+  "error": {
+    "code": "second_factor_required",
+    "message": "请输入两步验证的验证码"
+  }
+}
+```
+
+| HTTP | `error.code` | 客户端处理 |
+| --- | --- | --- |
+| `400` | `invalid_json` | 检查 JSON 格式和字段名。 |
+| `401` | `unauthorized` | 受保护接口缺少有效会话，请登录。 |
+| `401` | `invalid_credentials` | 请用户核对账号和密码。 |
+| `401` | `second_factor_required`、`second_factor_invalid` | 登录仍待验证。请求用户输入有效验证码或未使用的备用码。 |
+| `403` | `email_not_verified`、`pending_approval`、`registration_rejected` | 提示邮箱验证、等待注册审核或申请未通过。 |
+| `403` | `suspended` | 账号被封禁。可读 `until`，以及标记永久封禁的 `permanent`。 |
+| `403` | `cross_origin` | 检查网页写请求的来源。 |
+| `422` | `captcha_required`、`captcha_invalid` | 完成人机验证后提交新令牌。 |
+| `429` | `rate_limited` | 按返回的 `Retry-After` 秒数等待再试。 |
+| `503` | `captcha_unavailable` | 人机验证暂时不可用，请稍后再试。 |

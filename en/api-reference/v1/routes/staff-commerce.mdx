@@ -1,0 +1,80 @@
+---
+title: "Admin · Commerce and promotion"
+description: "Administrative operations for promotions, orders, payments, points, referrals, and app reviews"
+---
+
+Paths are relative to `/api/v1`. Inputs list query parameters and JSON fields with their types where known. The success column shows status codes and selected top-level fields, including conditional fields. A slash between permissions means any one is sufficient. A dash means no inputs are listed here. Browse other modules in the [route index](/en/api-reference/v1/routes).
+
+These routes manage applications and orders inside NodeLoc. For the external protocols, see [Open Login](/en/api-reference/introduction) for `/oauth-provider/*` and discovery, or [Energy payments](/en/api-reference/payment) for signed merchant requests to `/payment/*`.
+
+## Escrow trades
+
+| Method and path | Access | Inputs | Success |
+| --- | --- | --- | --- |
+| `GET /admin/trade-disputes` | `admin.trades` | Query `status` | `200` `orders`, `open` |
+| `POST /admin/trade-orders/{id}/resolve` | `admin.trades` | JSON `outcome` (string), `refund_cents` (integer), `note` (string) | `200` `order` |
+
+## Promotions, orders, and wallets
+
+| Method and path | Access | Inputs | Success |
+| --- | --- | --- | --- |
+| `GET /admin/promo/ads` | `admin.ads` | Query `status`, `q`, `page`, `per` | `200` `ads`, `per_page`, `total`, `counts` |
+| `DELETE /admin/promo/ads/{id}` | `admin.ads` | — | `204` |
+| `POST /admin/promo/ads/{id}/activate` | Administrator | JSON `trade_no` (string) | `204` |
+| `PUT /admin/promo/ads/{id}/ends-at` | `admin.ads` | JSON `ends_at` (RFC 3339) | `204` |
+| `POST /admin/promo/ads/{id}/moderate` | `admin.ads` | JSON `action` (string), `reason` (string) | `204` |
+| `GET /admin/promo/coupons` | Administrator | Query `status`, `q`, `page`, `per` | `200` `coupons`, `per_page`, `total`, `counts`, `product_types` |
+| `POST /admin/promo/coupons` | Administrator | JSON `code` (string), `discount_type` (string), `discount_value` (integer), `product_types` (string[]), `starts_at` (RFC 3339), `ends_at` (RFC 3339), `max_uses` (integer), `per_user_limit` (integer), `min_order_cents` (integer), `new_only` (boolean), `enabled` (boolean), `partner_username` (string), `note` (string) | `201` `coupon` |
+| `PUT /admin/promo/coupons/{id}` | Administrator | JSON `code` (string), `discount_type` (string), `discount_value` (integer), `product_types` (string[]), `starts_at` (RFC 3339), `ends_at` (RFC 3339), `max_uses` (integer), `per_user_limit` (integer), `min_order_cents` (integer), `new_only` (boolean), `enabled` (boolean), `partner_username` (string), `note` (string) | `200` `coupon` |
+| `DELETE /admin/promo/coupons/{id}` | Administrator | — | `204` |
+| `PUT /admin/promo/coupons/{id}/enabled` | Administrator | JSON `enabled` (boolean) | `204` |
+| `GET /admin/promo/coupons/{id}/orders` | Administrator | Query `page` | `200` `orders`, `per_page` |
+| `GET /admin/promo/gateways` | Administrator | — | `200` `gateways` |
+| `GET /admin/promo/merchant-categories` | `admin.merchants` | — | `200` `categories` |
+| `POST /admin/promo/merchant-categories` | `admin.merchants` | JSON `name` (string), `position` (integer) | `201` `category` |
+| `PUT /admin/promo/merchant-categories/{id}` | `admin.merchants` | JSON `name` (string), `position` (integer) | `200` `category` |
+| `DELETE /admin/promo/merchant-categories/{id}` | `admin.merchants` | — | `204` |
+| `GET /admin/promo/merchants` | `admin.merchants` | Query `status`, `q`, `page`, `per` | `200` `merchants`, `per_page`, `total`, `counts` |
+| `POST /admin/promo/merchants/{id}/activate` | Administrator | JSON `trade_no` (string) | `204` |
+| `PUT /admin/promo/merchants/{id}/ends-at` | `admin.merchants` | JSON `ends_at` (RFC 3339) | `204` |
+| `POST /admin/promo/merchants/{id}/moderate` | `admin.merchants` | JSON `action` (string), `reason` (string) | `204` |
+| `PUT /admin/promo/merchants/{id}/order` | `admin.merchants` | JSON `display_order` (integer) | `204` |
+| `PUT /admin/promo/merchants/{id}/profile` | `admin.merchants` | JSON `category_id` (integer), `name_en` (string), `brand_color` (string), `glyph` (string), `plate` (string), `intro` (string), `website_url` (string) | `200` `merchant` |
+| `GET /admin/promo/orders` | `admin.orders` | Query `status`, `q`, `page`, `per` | `200` `orders`, `per_page`, `total`, `counts` |
+| `PUT /admin/promo/orders/{number}/amount` | Administrator | JSON `amount_cents` (integer) | `204` |
+| `POST /admin/promo/orders/{number}/mark-paid` | Administrator | JSON `trade_no` (string) | `204` |
+| `GET /admin/promo/partners` | Administrator | Query `status`, `q`, `page`, `per` | `200` `partners`, `per_page`, `total`, `default_commission_percent` |
+| `PUT /admin/promo/partners/{id}/commission` | Administrator | JSON `percent` (integer), `note` (string) | `204` |
+| `PUT /admin/promo/pricing` | Administrator | JSON `sidebar_small_monthly_cents` (integer), `sidebar_medium_monthly_cents` (integer), `sidebar_large_monthly_cents` (integer), `feed_monthly_cents` (integer), `merchant_yearly_cents` (integer), `discount_3_months_percent` (integer), `discount_6_months_percent` (integer), `discount_12_months_percent` (integer), `max_months` (integer), `max_ads_per_user` (integer), `payment_window_hours` (integer), `sidebar_small_slots` (integer), `sidebar_medium_slots` (integer), `sidebar_large_slots` (integer), `feed_interval` (integer), `merchant_warning_days` (integer), `commission_percent` (integer), `withdrawal_min_cents` (integer), `topup_points_per_yuan` (integer), `topup_min_cents` (integer), `topup_max_cents` (integer) | `204` |
+| `GET /admin/promo/refunds` | Administrator | Query `status`, `q`, `page`, `per` | `200` `refunds`, `manual`, `per_page`, `total`, `counts` |
+| `POST /admin/promo/refunds/{id}` | Administrator | JSON `action` (string), `note` (string) | `204` |
+| `GET /admin/promo/withdrawals` | Administrator | Query `status`, `q`, `page`, `per` | `200` `withdrawals`, `per_page`, `total`, `counts` |
+| `POST /admin/promo/withdrawals/{id}/review` | Administrator | JSON `action` (string), `note` (string) | `204` |
+
+## Payment integrations
+
+| Method and path | Access | Inputs | Success |
+| --- | --- | --- | --- |
+| `GET /admin/pay/apps` | `admin.pay` | Query `status`, `limit` | `200` `apps` |
+| `POST /admin/pay/apps/{id}/review` | `admin.pay` | JSON `action` (string), `reason` (string) | `200` `id`, `status` |
+
+## Open Login apps
+
+| Method and path | Access | Inputs | Success |
+| --- | --- | --- | --- |
+| `GET /admin/oauth/apps` | `admin.oauth` | Query `status`, `limit` | `200` `apps` |
+| `POST /admin/oauth/apps/{id}/review` | `admin.oauth` | JSON `action` (string), `reason` (string) | `200` `id`, `status` |
+
+## Points and ledger
+
+| Method and path | Access | Inputs | Success |
+| --- | --- | --- | --- |
+| `GET /admin/users/{id}/points` | `admin.users` | Query `month`, `kinds`, `direction`, `group`, `before`, `limit` | `200` `entries`, `total` |
+| `POST /admin/users/{id}/points` | Administrator | JSON `amount` (integer), `reason` (string) · Required `Idempotency-Key` header (1–100 bytes) | `200` `balance` |
+
+## Referrals
+
+| Method and path | Access | Inputs | Success |
+| --- | --- | --- | --- |
+| `GET /admin/invites` | `admin.risk` | Query `inviter`, `q`, `page`, `per` | `200` `referrals`, `total` |
+| `GET /admin/invites/inviters` | `admin.risk` | Query `sort`, `q`, `page`, `per` | `200` `inviters`, `total` |
