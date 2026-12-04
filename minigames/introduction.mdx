@@ -1,0 +1,45 @@
+---
+title: "小游戏概览"
+description: "了解 NodeLoc 小游戏的运行方式、组成部分和开发路径"
+---
+
+小游戏是一个网页游戏包，在 NodeLoc App 的原生游戏容器和桌面浏览器里运行。游戏只调用 JS SDK 的 `nl.*` 方法，身份、游戏能量、分享、音频和震动由宿主提供。多人对局的规则在服务端的游戏服务里执行。
+
+<Note>
+小游戏和[帖内应用](/miniprogram/introduction)是两套机制。帖内应用的代码在服务端沙箱运行、嵌入帖子；小游戏是全屏运行的前端包，有自己的签名、权限和游戏能量钱包。小游戏功能正在逐步开放，具体以站点公告为准。
+</Note>
+
+## 运行环境
+
+| 宿主 | 运行方式 | 身份与游戏能量 |
+| --- | --- | --- |
+| iOS / Android App | 原生容器下载游戏包，校验平台签名后从本地加载 | 原生 Bridge。登录、兑入、支付在原生面板中确认 |
+| 桌面浏览器 | 网页版：`https://games.nodeloc.com/play/{slug}/{build}/`，与论坛不同源 | 论坛授权（PKCE）。兑入、支付在论坛弹窗中确认 |
+
+同一个包在两种宿主里都能运行。SDK 自动判断宿主，宿主不支持的方法返回 `NOT_SUPPORTED`。
+
+## 组成部分
+
+| 部分 | 作用 |
+| --- | --- |
+| 游戏包（`.nlgame`） | 网页文件加 `manifest.json`，上传时由平台签名 |
+| JS SDK `@nodeloc/game-sdk` | 游戏和宿主之间唯一的接口 |
+| 游戏能量钱包 | 社区能量 1:1 兑入、只在游戏中使用的余额，复式记账，每日对账 |
+| 游戏服务 | WebSocket 服务，负责匹配、房间、托管、观战和下注结算 |
+| 规则集 | 服务端执行的对局规则。客户端只发动作、收视图 |
+
+## 开发路径
+
+- 单人、纯前端的游戏：从 [快速开始](/minigames/quickstart) 的点点看模板起步，只需要 SDK。
+- 多人实时对局：客户端连[游戏服务](/minigames/realtime)，规则写成[规则集](/minigames/rulesets)。参考实现是斗地主。
+- 涉及游戏能量：阅读[游戏能量与支付](/minigames/energy)。游戏只能发起请求，每一笔都由用户在宿主面板中确认。
+
+## 页面
+
+- [快速开始](/minigames/quickstart)
+- [SDK 参考](/minigames/sdk)
+- [清单、权限与游戏包](/minigames/manifest)
+- [游戏能量与支付](/minigames/energy)
+- [实时对局](/minigames/realtime)
+- [规则集](/minigames/rulesets)
+- [本地开发与发布](/minigames/publishing)

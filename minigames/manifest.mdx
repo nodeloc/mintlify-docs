@@ -1,0 +1,85 @@
+---
+title: "清单、权限与游戏包"
+description: "manifest.json 字段、权限申请与审核、游戏包格式和运行限制"
+---
+
+## manifest.json
+
+```json
+{
+  "schema": 1,
+  "id": "doudizhu",
+  "name": "斗地主",
+  "icon": "img/logo.jpg",
+  "version": "0.1.0",
+  "build": 1,
+  "entry": "index.html",
+  "orientation": "landscape",
+  "statusBar": "hidden",
+  "deferSystemGestures": true,
+  "background": "#0d4433",
+  "sdk": ">=1.0 <2",
+  "minClient": { "ios": "2.0.1", "android": "3.8.0" },
+  "scopes": ["game.identity", "game.realtime", "game.energy.read", "game.energy.stake", "game.share", "game.haptics", "game.audio"],
+  "realtime": { "service": "card", "ruleset": "doudizhu@1" },
+  "audio": { "preload": ["audio/deal.wav", "audio/click.wav"], "bgm": "audio/bgm.wav" },
+  "network": { "connect": [], "img": [] },
+  "players": { "min": 3, "max": 3 },
+  "ageRating": "18+"
+}
+```
+
+| 字段 | 说明 |
+| --- | --- |
+| `schema` | 固定为 `1` |
+| `id` | 游戏标识，与论坛中应用的标识一致 |
+| `name`、`icon` | 名称、图标。图标用于应用目录、详情页和 App 加载页 |
+| `version` | 形如 `1.4.2` |
+| `build` | 整数。每次上传都要比该游戏登记过的所有 build 大，包括已吊销的 |
+| `entry` | 入口页，默认 `index.html`，必须是包内的 HTML 文件 |
+| `orientation` | `portrait`、`landscape` 或 `auto`（默认） |
+| `statusBar`、`deferSystemGestures`、`background` | 状态栏、横屏时延迟系统手势、加载页底色 |
+| `sdk` | 需要的 SDK 版本范围 |
+| `minClient` | 最低 App 版本，只能写 `ios`、`android` |
+| `scopes` | 申请的权限，见下 |
+| `realtime` | 多人对局使用的规则集，见[实时对局](/minigames/realtime) |
+| `audio` | 预加载的音效和背景音乐 |
+| `network.connect` | 额外允许连接的地址，只能是 `wss://` 或 `https://` |
+| `players` | 人数范围 |
+
+## 权限
+
+| 权限 | 用途 |
+| --- | --- |
+| `game.identity` | 昵称、头像、按游戏派生的匿名编号 |
+| `game.realtime` | 连接游戏服务 |
+| `game.energy.read` | 读取游戏能量余额和明细，打开领取、兑回面板 |
+| `game.energy.stake` | 下注场和门票场，包含读取 |
+| `game.energy.pay` | 游戏内付费，包含读取 |
+| `game.share` | 分享和邀请 |
+| `game.haptics`、`game.audio` | 震动、音频 |
+| `game.storage` | 云存档（预留，尚未开放） |
+
+`scopes` 是申请的权限。工作人员审核后批准的权限（`approved_scopes`）才会生效，没获批的方法返回 `SCOPE_DENIED`。用户首次打开游戏时看到的授权说明也按批准的权限列出。只申请用得到的权限。涉及游戏能量的权限审核更严格，游戏须标注 18+。
+
+## 游戏包
+
+游戏包（`.nlgame`）是 zip 文件，根目录有 `manifest.json` 和入口页。上传时平台检查：
+
+- 压缩后不超过 20 MB，解压后不超过 100 MB，不超过 2,000 个文件。
+- 路径只能是包内相对路径：不能含 `..`、绝对路径、反斜杠或符号链接，不能有只差大小写的重名文件。
+- 压缩方式只能是 store 或 deflate。文件类型限于网页、脚本、图片、音视频、字体和 wasm 等白名单。
+- `__MACOSX/`、`.DS_Store` 会被去掉。包内原有的 `_signature/` 会被丢弃。
+
+通过后平台生成 `_signature/files.json`（每个文件的 SHA-256）并用平台私钥签名。App 下载后校验签名，校验失败的包不会运行。
+
+## 运行限制
+
+游戏页面的 CSP 很严格：
+
+- `script-src 'self' 'wasm-unsafe-eval'`：不能内联脚本，不能 `eval` 或 `new Function`，不能从外部加载脚本。
+- `connect-src` 只包括游戏自身、游戏服务、论坛的 `/api/v1/games/` 和 `network.connect` 中的地址。
+- 图片可以来自游戏自身、`data:`、`blob:`、论坛和论坛的存储域名（用户头像）。
+- 不能嵌入 iframe 或 object，不能提交表单。
+
+上传时的静态扫描会拦下外部脚本（`<script src="http…">`、`import("http…")` 等）。参数不是字面量的 `eval` / `new Function`、直接访问 `webkit.messageHandlers` 或 `nlBridge` 会产生警告。依赖 `new Function` 的引擎（例如 PixiJS）需要打补丁，斗地主示例的 `vendor/` 中有现成的补丁。

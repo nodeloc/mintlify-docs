@@ -122,6 +122,19 @@
                   "miniprogram/blocks",
                   "miniprogram/publishing"
                 ]
+              },
+              {
+                "group": "小游戏开发",
+                "pages": [
+                  "minigames/introduction",
+                  "minigames/quickstart",
+                  "minigames/sdk",
+                  "minigames/manifest",
+                  "minigames/energy",
+                  "minigames/realtime",
+                  "minigames/rulesets",
+                  "minigames/publishing"
+                ]
               }
             ]
           }
@@ -238,6 +251,19 @@
                   "en/miniprogram/bots",
                   "en/miniprogram/blocks",
                   "en/miniprogram/publishing"
+                ]
+              },
+              {
+                "group": "Mini Game Development",
+                "pages": [
+                  "en/minigames/introduction",
+                  "en/minigames/quickstart",
+                  "en/minigames/sdk",
+                  "en/minigames/manifest",
+                  "en/minigames/energy",
+                  "en/minigames/realtime",
+                  "en/minigames/rulesets",
+                  "en/minigames/publishing"
                 ]
               }
             ]
