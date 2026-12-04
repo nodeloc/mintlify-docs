@@ -1,0 +1,66 @@
+---
+title: "本地开发与发布"
+description: "打包、上传游戏包，渠道与灰度，以及上线前检查"
+---
+
+## 准备应用
+
+1. 打开[开发应用](https://www.nodeloc.com/apps/authoring)，创建一个应用。应用的标识就是游戏标识，要与 `manifest.json` 的 `id` 一致。
+2. 在游戏目录中放好 `manifest.json`、入口页和 `nl-game-sdk.js`。
+
+## 打包
+
+游戏包就是 zip 文件，扩展名为 `.nlgame`，`manifest.json` 在根目录。每次上传前把 `build` 加一。点点看模板的 `pack.sh` 可以参考：
+
+```bash
+cd my-game
+zip -qrX ../my-game-0.1.0-2.nlgame . -x '.*' -x 'dist/*'
+```
+
+## 上传
+
+用论坛的登录会话调用上传接口，表单字段 `file` 是游戏包：
+
+```bash
+curl -b cookies.txt -H "Origin: https://www.nodeloc.com" \
+  -F "file=@my-game-0.1.0-2.nlgame" \
+  "https://www.nodeloc.com/api/v1/games/my-game/releases/upload"
+```
+
+成功时返回 HTTP `201` 和 `{release, findings, url}`。`findings` 是静态扫描的警告。失败时：
+
+| 状态 | code | 原因 |
+| --- | --- | --- |
+| 422 | `package_rejected` | 包没通过检查，`error.findings` 列出原因 |
+| 409 | `build_not_increasing` | `build` 没有比已登记的大 |
+| 403 | | 不是应用作者 |
+
+包的检查规则见[清单、权限与游戏包](/minigames/manifest#游戏包)。游戏第一次上传时自动登记，批准的权限为空，等待审核。
+
+## 渠道与审核
+
+| 渠道 | 谁能拿到 |
+| --- | --- |
+| `dev` | 作者和工作人员。作者上传的包都进这个渠道 |
+| `review` | 审核人员 |
+| `beta` | 所有人，按灰度比例分配 |
+| `stable` | 所有人 |
+
+工作人员审核后批准权限，并把包发布到 `beta` 或 `stable`，可以设置灰度比例，也可以停用游戏或吊销某个 build。被吊销的 build 会从 App 的本地缓存中删除，正在运行的连接会被断开。
+
+新的 build 在用户下次启动游戏时生效。网页版打开旧 build 的页面时，SDK 会自动跳到当前版本。
+
+## 测试
+
+- 浏览器：桌面浏览器打开 `https://www.nodeloc.com/games/{slug}`，论坛跳转到网页版并完成授权。房间邀请链接为 `/games/{slug}?room=…`。
+- App：从应用目录或邀请链接打开游戏。App 下载游戏包并校验签名，加载失败时显示重试。
+- 调试日志用 `nl.debug.log`。
+
+## 上线前检查
+
+- `build` 比上一个大；`scopes` 只写用得到的；`network.connect` 只写需要的地址。
+- 没有内联脚本、外部脚本和 `eval`。大图压缩成 WebP，包不超过 20 MB。
+- 3 秒内调用 `nl.ready()`。切到后台时暂停，对局中打开 `setExitGuard`。
+- 处理 `AUTH_REQUIRED`（显示登录按钮）、`USER_CANCELLED`（不是错误）、`SCOPE_DENIED` 和 `NOT_SUPPORTED`。
+- 游戏能量相关的数字从 `nl.energy.getWallet()` 读取，不写死。
+- 多人游戏：客户端不做裁判，断线重连和跳号都能恢复。

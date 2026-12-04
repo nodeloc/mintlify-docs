@@ -1,0 +1,93 @@
+---
+title: "实时对局"
+description: "连接游戏服务，匹配、开房、出牌、断线重连和下注结算"
+---
+
+多人游戏由服务端裁决：客户端连接游戏服务，只发送动作、接收视图。合法性、发牌、计分和结算都在服务端的[规则集](/minigames/rulesets)中执行。客户端可以做即时提示，但结果以服务端为准。
+
+游戏服务地址从 `nl.system.getInfo().gameService` 读取，正式环境为 `wss://play.nodeloc.com/v1/ws`。连接需要 `game.realtime` 权限。斗地主示例的 `js/net.js` 是完整的客户端实现（重连、补发、回执、心跳校时），与具体游戏无关，可以直接复用。
+
+## 连接
+
+1. 用 `nl.auth.getToken()` 取得 game token。
+2. 建立连接后，第一帧发送 `hello {token, build, device?, resume?: {roomId, lastSeq}}`。10 秒内没发、令牌不对、没有 `game.realtime` 权限或 `build` 与令牌不一致时，服务端发送 `kick` 并断开。
+3. 收到 `welcome {serverTime, user}`。`user.id` 是匿名编号，与座位中的 `id` 一致。
+4. 每 10 秒发送一次 `ping {t}`，服务端回复 `pong {t, serverTime}`。45 秒没收到任何消息时连接会断开。
+
+同一个人同一个游戏只保留一条连接，新连接会踢掉旧连接（`replaced`）。
+
+## 客户端 → 服务端
+
+| type | 字段 | 说明 |
+| --- | --- | --- |
+| `hello` | `token, build, device?, resume?` | 见上 |
+| `ping` | `t` | 心跳 |
+| `tables` | | 回复本游戏可进入的桌子：`{tables: [{id, ruleset, kind, base, cap, hold, title}]}` |
+| `match.join` | `mode?, ruleset?, stake?` | 快速匹配。`stake` 是桌子编号，不带时进练习场 |
+| `match.cancel` | | 取消匹配 |
+| `room.create` | `ruleset?, config?, private: true` | 开好友房，回复 `room.created {roomId, roomCode}` |
+| `room.join` | `roomCode` | 用 6 位房间号加入 |
+| `room.ready` | | 准备。人齐且都准备后开局 |
+| `room.leave` | | 开局前离开 |
+| `room.watch` | `roomId` 或 `roomCode` | 观战 |
+| `room.snapshot` | | 请求完整快照（发现跳号时） |
+| `room.auto` | `on` | 开启或关闭托管 |
+| `action` | `cseq, action` | 动作。`action` 的结构由规则集定义 |
+| `chat.quick` | `id` | 快捷语，只接受预置编号 |
+
+## 服务端 → 客户端
+
+| type | 字段 | 说明 |
+| --- | --- | --- |
+| `welcome` | `serverTime, user` | 连接成功 |
+| `match.waiting` | `mode, requeued?, botFillIn?` | 排队中。`botFillIn` 表示再等几秒会补机器人 |
+| `match.found` | `roomId, seats, bots?, unrated?` | 匹配成功 |
+| `room.snapshot` | `roomId, seq, seat, seats, started, view?, deadline?, commit, over?` | 本座位视角的完整状态。观战时 `seat` 为 `-1` |
+| `room.event` | `roomId, seq, events, view, deadline?` | 每一步之后按座位过滤的事件和新视图 |
+| `room.seats` | `roomId, seats, deadline` | 座位变化（进出、准备、在线、托管） |
+| `action.ack` | `cseq, ok, error?` | 动作回执，在同一步的 `room.event` 之后到达 |
+| `room.over` | `roomId, seq, result, settlement, seed, commit, aborted?` | 对局结束 |
+| `chat.quick` | `roomId, seat, id` | 快捷语广播 |
+| `server.draining` | `deadline?` | 服务即将重启，进行中的对局可以打完 |
+| `kick` | `reason` | 被断开：`unauthorized`、`token_expired`、`game_killed`、`build_revoked`、`replaced`、`slow_consumer`、`server_restart`、`moved`、`shutdown` |
+| `error` | `code, message?, ref?, url?` | `ref` 是引起错误的消息类型 |
+
+座位：`{seat, id, name, avatar?, ready, online, auto, bot?}`。`bot: true` 的座位是服务端机器人，界面上要标出来。`deadline` 是这一手的截止时间（Unix 毫秒）。
+
+## 序号与重连
+
+- 房间序号 `seq` 单调递增，每个座位收到的 `room.event` 序号连续。发现跳号时发送 `room.snapshot`。
+- 断线重连时在 `hello.resume` 中带上 `roomId` 和 `lastSeq`，服务端补发缺失的事件；缺得太多时发送快照。
+- 多实例部署时可能收到 `error {code: "room_moved", url}`，按 `url` 重新连接。
+
+## 托管与机器人
+
+- 轮到的人在 `deadline` 前没有动作时，服务端替他执行第一个合法动作，并标记为托管（`auto`）。他自己走一步或发送 `room.auto {on: false}` 即取消。
+- 快速匹配等待一段时间仍未凑齐人时，服务端会补机器人开局（好友房和门票桌不补）。
+
+## 公平性
+
+开局事件为 `{type: "start", data: {commit}}`，其中 `commit = hex(SHA-256(seed))`。对局结束时 `room.over.seed` 公开随机种子。客户端可以验证 `SHA-256(seed) == commit`，并按种子重放发牌。
+
+## 桌子与结算
+
+桌子由平台配置，`kind` 为：
+
+| kind | 说明 |
+| --- | --- |
+| `practice` | 练习场，不动游戏能量 |
+| `stake` | 下注场：入座冻结 `base × cap`，结束时按得分 × 底注零和结算，赢家回收 5% |
+| `ticket` | 门票场：报名费进奖池，按名次分配 |
+
+下注桌入座前先调用 `nl.energy.confirmStake`。`room.over.settlement` 给出每个座位游戏能量的实际变动：
+
+```json
+{ "mode": "stake", "table": "ddz-10", "base": 10,
+  "seats": [{ "seat": 0, "delta": -20, "net": -20, "rake": 0 }] }
+```
+
+冻结失败时收到 `error`，`code` 为 `insufficient_balance`、`over_limit`、`stake_paused` 或 `stake_failed`。
+
+## 常见错误码
+
+`unknown_type`、`bad_json`、`not_in_room`、`already_in_room`、`room_not_found`、`room_full`、`room_started`、`unknown_ruleset`、`unknown_table`、`forbidden`、`stake_unavailable`、`insufficient_balance`、`over_limit`、`stake_paused`、`draining`、`game_killed`、`rate_limited`、`room_moved`、`room_gone`。

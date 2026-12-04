@@ -1,0 +1,45 @@
+---
+title: "Mini games overview"
+description: "How NodeLoc mini games run, what they are made of, and how to build one"
+---
+
+A mini game is a web game package. It runs in the native game container of the NodeLoc app and in desktop browsers. The game calls only the `nl.*` methods of the JS SDK, and the host provides identity, game energy, sharing, audio, and haptics. Rules for multiplayer matches run on the server in the game service.
+
+<Note>
+Mini games and [in-post apps](/en/miniprogram/introduction) are separate systems. In-post app code runs in a server-side sandbox and is embedded in posts. A mini game is a full-screen front-end package with its own signature, scopes, and game energy wallet. Mini games are rolling out gradually; check site announcements for availability.
+</Note>
+
+## Hosts
+
+| Host | How it runs | Identity and game energy |
+| --- | --- | --- |
+| iOS / Android app | The native container downloads the game package, verifies the platform signature, and loads it locally | Native bridge. Sign-in, deposits, and payments are confirmed in native panels |
+| Desktop browser | Web version: `https://games.nodeloc.com/play/{slug}/{build}/`, on a different origin from the forum | Forum authorization (PKCE). Deposits and payments are confirmed in forum pop-ups |
+
+The same package runs in both hosts. The SDK detects the host automatically, and methods the host does not support return `NOT_SUPPORTED`.
+
+## Components
+
+| Component | Purpose |
+| --- | --- |
+| Game package (`.nlgame`) | Web files plus `manifest.json`, signed by the platform on upload |
+| JS SDK `@nodeloc/game-sdk` | The only interface between the game and the host |
+| Game energy wallet | A balance deposited 1:1 from community energy and used only in games. Double-entry bookkeeping, reconciled daily |
+| Game service | WebSocket service for matchmaking, rooms, autoplay, spectating, and stake settlement |
+| Ruleset | Match rules that run on the server. The client only sends actions and receives views |
+
+## Where to start
+
+- Single-player, front-end-only games: start from the Tap Tap template in the [Quickstart](/en/minigames/quickstart). You only need the SDK.
+- Real-time multiplayer matches: the client connects to the [game service](/en/minigames/realtime), and the rules are written as a [ruleset](/en/minigames/rulesets). The reference implementation is Dou Dizhu.
+- Games that use game energy: read [Game energy and payments](/en/minigames/energy). A game can only make requests, and the user confirms each one in a host panel.
+
+## Pages
+
+- [Quickstart](/en/minigames/quickstart)
+- [SDK reference](/en/minigames/sdk)
+- [Manifest, scopes, and game packages](/en/minigames/manifest)
+- [Game energy and payments](/en/minigames/energy)
+- [Real-time matches](/en/minigames/realtime)
+- [Rulesets](/en/minigames/rulesets)
+- [Local development and publishing](/en/minigames/publishing)
