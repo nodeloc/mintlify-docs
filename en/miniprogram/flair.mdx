@@ -44,7 +44,7 @@ Your app can't tell what a flair means. It can only use the owner's order: the f
 
 1. Open **Manage → User flair** in your Node and create 4 flair in this order: 3-day streak, 7-day streak, 30-day streak, 100-day streak.
 2. For each one, select **Granted by an app** under **Who can use it** and enter `daily-checkin`.
-3. Publish a check-in post in your Node, open **More actions** on it, select **Add app**, and enter `daily-checkin`.
+3. Publish a check-in post in your Node, open **More actions** at the top of it, select **Add app**, and enter `daily-checkin`.
 ```
 
 If the owner creates fewer flair than you have levels, grant from what's there. With only 2 created, a member on a 30-day streak also gets the second one.
@@ -151,7 +151,7 @@ In a background call, `kv` is the install's shared area, so the key includes the
 
 A test install isn't in any Node. `api.flair.list()` returns `[]`, and `flair.set` and `flair.clear` are validated but not applied. The response includes a notice with `dry_run: true`. In a test run you can check the check-in record and the interface, but no flair is actually put on.
 
-To test end to end, submit and publish a version. In a Node you manage, create the flair your readme describes and hand them to your app. Then publish a post in that Node and add the app with **Add app** in its **More actions** menu (see [Embed in a post](/en/miniprogram/publishing#embed-in-a-post)), or install it as a Node bot. Use an account that has joined the Node and check that the flair appears next to its name.
+To test end to end, submit and publish a version. In a Node you manage, create the flair your readme describes and hand them to your app. Then start a topic in that Node and add the app with **Add app** in the **More actions** menu at the top of the topic (see [Embed in a post](/en/miniprogram/publishing#embed-in-a-post)), or install it as a Node bot. Use an account that has joined the Node and check that the flair appears next to its name.
 
 ## Rules and limits
 
