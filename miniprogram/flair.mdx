@@ -1,0 +1,173 @@
+---
+title: "发放节点标识"
+description: "让应用按自己的规则给节点成员戴上用户标识"
+---
+
+节点里每位成员的名字旁可以戴一个[用户标识](/community/nodes#让应用发放用户标识)。节点主可以把某些标识交给你的应用发放，应用再按自己的规则给成员戴上或摘掉，例如连续签到满 7 天戴第一级、满 30 天换成第二级。
+
+要发得出去，两边都要做：
+
+| 谁 | 做什么 |
+| --- | --- |
+| 你（应用作者） | 在 `app.json` 申请 `flair` 权限，在处理函数里读取能发的标识，返回 `flair.set` 或 `flair.clear` 声明 |
+| 节点主 | 按你说明的等级建好标识，在**谁能使用**中选**由应用发放**并填写你的应用标识，再让应用在节点里运行 |
+
+只做一边什么也发不了。应用发放标识不发通知，也不记入节点的管理日志。
+
+## 1. 申请权限
+
+在 `app.json` 的 `scopes` 里加上 `flair`。它是普通权限，提交的版本通过后即可使用，不需要工作人员另行授权。
+
+```json
+{
+  "slug": "daily-checkin",
+  "name": { "zh_CN": "每日签到", "en": "Daily Check-in" },
+  "entry": "src/main.js",
+  "kind": "applet",
+  "surface": "blocks",
+  "placement": "many",
+  "scopes": ["kv", "flair"],
+  "triggers": [],
+  "domains": [],
+  "settings": []
+}
+```
+
+希望多个节点都能用时，`placement` 选 `many`：每个节点的帖子各有一份安装和数据。`single` 全站只能放一处，只适合一个节点。
+
+## 2. 写清楚等级
+
+应用读不到标识的含义，只能按节点主排的顺序使用：`api.flair.list()` 的第 1 项当第 1 级，第 2 项当第 2 级。请在 `readme.md` 里告诉节点主要建几个标识、按什么顺序建，以及怎样交给你的应用：
+
+```markdown
+## 在你的节点里启用签到标识
+
+1. 打开节点的**管理 → 用户标识**，按顺序新建 4 个标识：连签 3 天、连签 7 天、连签 30 天、连签 100 天。
+2. 每个标识的**谁能使用**都选**由应用发放**，应用填 `daily-checkin`。
+3. 在节点里发一篇签到帖，在主题顶部的**更多操作**菜单里选**放入应用**，填 `daily-checkin`。
+```
+
+标识比你的等级少时，按已有的数量发放。例如只建了 2 个，满 30 天的成员也戴第 2 个。
+
+## 3. 在处理函数里发放
+
+| 接口或声明 | 说明 |
+| --- | --- |
+| `api.flair.list()` | 节点主交给本应用发放的标识，按节点主排的顺序：`[{ id, text, color, style, icon }]`。没有时为 `[]` |
+| `api.flair.current()` | 成员在所在节点戴着的标识 `{ id, text }`，没戴时为 `null` |
+| `api.flair.member()` | 成员是否已加入所在节点 |
+| `{ type: "flair.set", flair_id }` | 给成员戴上。`flair_id` 只能来自 `api.flair.list()` |
+| `{ type: "flair.clear" }` | 摘掉本应用发放的标识。成员戴的是别的标识时不做任何事 |
+
+这三个读取接口的结果是调用开始时的情况，不包括本次返回的声明。要在同一次返回的界面里显示新标识，请用你算出的结果。
+
+### 帖子里的小程序
+
+下例是一个签到小程序。成员点**签到**后，它记录连续天数，到了等级就把对应的标识戴上。
+
+```javascript
+// 连续签到满这些天数时戴上对应等级的标识。节点主按同样的顺序创建标识。
+const LEVELS = [3, 7, 30, 100];
+
+// 北京时间的今天和昨天，例如 "2026-12-06"。
+const day = (offsetHours) => new Date(Date.now() + offsetHours * 3600000).toISOString().slice(0, 10);
+const today = () => day(8);
+const yesterday = () => day(8 - 24);
+
+// 连续 streak 天应戴的标识；没到第一级或节点没有交给本应用的标识时为 null。
+function earned(flairs, streak) {
+  const level = Math.min(LEVELS.filter((days) => streak >= days).length, flairs.length);
+  return level > 0 ? flairs[level - 1] : null;
+}
+
+export async function render(ctx, api) {
+  const record = (await api.kv.get("streak")) ?? { days: 0, last: null };
+  return { blocks: view(record, await api.flair.current(), await api.flair.member(), ctx.user) };
+}
+
+export async function onAction(ctx, api) {
+  if (ctx.action_id !== "checkin") return { blocks: null };
+  const record = (await api.kv.get("streak")) ?? { days: 0, last: null };
+  const member = await api.flair.member();
+  let worn = await api.flair.current();
+  if (record.last === today()) return { blocks: view(record, worn, member, ctx.user) };
+
+  const next = { days: record.last === yesterday() ? record.days + 1 : 1, last: today() };
+  const effects = [{ type: "kv.set", key: "streak", value: next }];
+  const flair = earned(await api.flair.list(), next.days);
+  // 只发给节点成员：发给非成员会被拒绝，连同上面的签到记录一起不生效。
+  if (member && flair && flair.id !== worn?.id) {
+    effects.push({ type: "flair.set", flair_id: flair.id });
+    worn = flair;
+  }
+  return { blocks: view(next, worn, member, ctx.user), effects };
+}
+
+function view(record, worn, member, user) {
+  const done = record.last === today();
+  return {
+    type: "vstack",
+    gap: "small",
+    children: [
+      { type: "text", value: `已连续签到 ${record.days} 天`, size: "large", weight: "bold" },
+      { type: "text", value: worn ? `当前标识：${worn.text}` : "还没有标识" },
+      user && !member ? { type: "text", value: "加入本节点后才能获得签到标识" } : null,
+      user
+        ? { type: "button", label: done ? "今天已签到" : "签到", action: "checkin", variant: "primary", disabled: done }
+        : { type: "text", value: "登录后签到" }
+    ].filter(Boolean)
+  };
+}
+```
+
+`kv` 在前台调用里保存的是当前成员自己的数据，所以每位成员的连续天数互不影响。签到和发标识放在同一次返回里：任何一条声明被拒绝，整批都不生效，不会出现记了签到却没发标识的情况。
+
+### 节点机器人
+
+机器人没有界面，在站点事件里发放。后台调用的对象默认是触发事件的成员。下例在成员第 10 次在节点里发主题或回帖时，给他戴上节点主交给本应用的第一个标识。`app.json` 里设 `kind: "bot"`、`surface: "service"`，订阅 `topic_created` 和 `post_created`，申请 `kv` 和 `flair`。
+
+```javascript
+const GOAL = 10;
+
+export async function onTrigger(ctx, api) {
+  if (ctx.event !== "topic_created" && ctx.event !== "post_created") return { effects: [] };
+
+  const key = `posts:${ctx.data.user_id}`;
+  const count = ((await api.kv.get(key)) ?? 0) + 1;
+  const effects = [{ type: "kv.set", key, value: count }];
+
+  const [flair] = await api.flair.list();
+  const worn = await api.flair.current();
+  if (flair && count >= GOAL && worn?.id !== flair.id && (await api.flair.member())) {
+    effects.push({ type: "flair.set", flair_id: flair.id });
+  }
+  return { effects };
+}
+```
+
+后台调用的 `kv` 是本安装的共享区，所以按成员编号区分键名。要给事件涉及的另一个人发放，在声明里加 `user_id`，例如 `post_liked` 里的帖子作者。`user_id` 只能是本次事件涉及的人。
+
+## 4. 测试
+
+试玩安装不在任何节点里：`api.flair.list()` 为 `[]`，`flair.set` 和 `flair.clear` 只校验、不执行，应答中多一条带 `dry_run: true` 的提示。所以试玩时只能检查签到记录和界面，看不到标识真正戴上。
+
+要完整测试，先提交并发布一个版本，然后在你管理的节点里按 readme 建好标识、交给你的应用，再在该节点发一篇主题，用主题顶部**更多操作**菜单里的**放入应用**把应用放进去（见[嵌入帖子](/miniprogram/publishing#嵌入帖子)），或装成节点机器人。用一个已加入节点的账号操作，确认名字旁出现了标识。
+
+## 规则和限制
+
+- **所在节点**由安装位置决定：帖子里的应用是帖子所在的节点，节点机器人是它装到的节点。全站安装没有所在节点，发不了标识。
+- **对象**只能是当前成员。前台是正在使用应用的人，后台默认是事件的发起者，带 `user_id` 时只能是本次事件涉及的人。
+- 每次调用最多一条 `flair.set` 或 `flair.clear`。
+- 同一个应用每天最多给同一位成员更换 10 次标识。声明对方已经戴着的标识算成功，但不改动也不计数。
+- 平台不替成员加入节点。先用 `api.flair.member()` 判断，再声明 `flair.set`。
+- `flair.clear` 只摘本应用发放的标识。成员戴着版主分配或自选的标识时，它不做任何事，也不报错。
+- 节点主把标识改回**仅版主分配**后，它就不再出现在 `api.flair.list()` 里，你也不能再发放或摘掉它。
+
+| 错误码 | 原因 |
+| --- | --- |
+| `E_FLAIR_DENIED` | 标识不在所在节点、没有交给本应用发放，或 `user_id` 不是本次调用涉及的人 |
+| `E_FLAIR_NOT_MEMBER` | 对象还没有加入节点 |
+| `E_FLAIR_NO_NODE` | 安装不在任何节点里 |
+| `E_FLAIR_QUOTA` | 当天给这位成员更换标识的次数已达上限 |
+
+接口的完整列表见[处理函数](/miniprogram/handlers#节点用户标识)。

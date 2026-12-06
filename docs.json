@@ -119,6 +119,7 @@
                   "miniprogram/manifest",
                   "miniprogram/handlers",
                   "miniprogram/bots",
+                  "miniprogram/flair",
                   "miniprogram/blocks",
                   "miniprogram/publishing"
                 ]
@@ -249,6 +250,7 @@
                   "en/miniprogram/manifest",
                   "en/miniprogram/handlers",
                   "en/miniprogram/bots",
+                  "en/miniprogram/flair",
                   "en/miniprogram/blocks",
                   "en/miniprogram/publishing"
                 ]
