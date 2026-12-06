@@ -93,13 +93,45 @@ Use the access list to grant specific groups permission to read, reply, post, or
 
 ### Let an app grant user flair
 
-User flair can be handed out in three ways: **Moderators only**, **Members can pick**, and **Granted by an app**. Use the third for flair awarded by a rule, such as a check-in app that puts flair on a member after a seven-day streak.
+User flair can be handed out in three ways: **Moderators only**, **Members can pick**, and **Granted by an app**. Use the third for flair awarded by a rule. For example, a check-in app can put the first level on a member after a 7-day streak and swap it for the next level at 30 days, so moderators don't have to assign each one by hand.
 
-1. Open **Manage → User flair** and select **New flair**. Create one flair for each level. Apps read flair in list order, so create them from the lowest level to the highest.
-2. Under **Who can use it**, select **Granted by an app** and enter the app's slug, the part after `/apps/` in the app page address. The app must be published. The app name appears below the field once it is found.
-3. Embed the app in a post in this Node, or install it on this Node under **Manage → Bots**. An app can grant flair only in the Node where it is installed.
+<Steps>
+  <Step title="Find out how many levels the app uses">
+    Read the app's description on its page or ask its author how it awards flair and how many levels it has. The app doesn't read flair names. It treats your first flair as level 1, the second as level 2, and so on, in the order you list them.
+  </Step>
+  <Step title="Create one flair for each level">
+    Open **Manage → User flair**, select **New flair**, and set the name, color, and icon. Create them from the lowest level to the highest so the list order matches the app's levels.
+  </Step>
+  <Step title="Hand the flair to the app">
+    Under **Who can use it**, select **Granted by an app**. In **App that grants it**, enter the app's slug, the part after `/apps/` in the app page address. You can also paste the whole address. **App: name** below the field means the app was found. If you see **App not found (it has to be published)**, check the slug, or wait until the app is published. Do this for every level.
 
-Members cannot pick flair set to **Granted by an app**, and only the app you entered can grant it. Owners and moderators can still assign or remove it by hand. An app can grant flair only to members who have joined the Node. To take the flair back, change **Who can use it** to **Moderators only**. The app can no longer grant it, and members who already wear it keep it. For app development, see [Node user flair](/en/miniprogram/handlers#node-user-flair).
+    <Frame>
+      <img src="/images/screenshots/en/mod-flair-app.png" alt="New flair dialog with Granted by an app selected, daily-checkin entered as the app, and App: Daily Check-in shown below" />
+    </Frame>
+  </Step>
+  <Step title="Run the app in this Node">
+    Embed an app that has an interface in a post in this Node, such as a pinned check-in post. In a post you wrote, open **More actions**, select **Add app**, and enter the app's slug. Install a bot on this Node under **Manage → Bots**. An app can grant flair only in the Node where it runs. Embedded in a post in another Node or installed site-wide, it can't grant this Node's flair.
+  </Step>
+</Steps>
+
+After you save, the flair's card shows **Granted by the app “name”**.
+
+<Frame>
+  <img src="/images/screenshots/en/mod-flair-app-list.png" alt="User flair list with three streak flairs, each card showing Granted by the app Daily Check-in" />
+</Frame>
+
+Once the flair is handed to the app:
+
+- Members can't pick it, and only the app you entered can grant it. Owners and moderators can still assign it with **Assign to member** or remove it by hand.
+- The app grants flair only to members who have joined the Node. It doesn't add anyone to the Node.
+- Granting or removing flair through the app sends no notification and isn't recorded in the mod log.
+- One app can change a member's flair at most 10 times a day. Granting flair the member already wears doesn't count.
+- If the Node has flair members can pick, members can switch to another flair or wear none under **My flair** on the Node page. The app's flair is marked **Granted by the app “name”; once you switch, you can't pick it again yourself**. Whether the app grants it again depends on the app's own rules.
+- Changing a flair's name, color, style, or icon doesn't affect granting. Deleting or adding flair changes the list order and can shift the levels, so check with the app's author first.
+
+To stop the app from granting flair, change **Who can use it** back to **Moderators only**. The app can no longer grant or remove it. Members who already wear it keep it, and you can remove it by hand if needed. If the app is unlisted or disabled, the setting stays, but the app no longer runs, so it grants nothing. If the app is deleted, the flair switches back to **Moderators only**.
+
+To build an app that grants flair, see [Grant Node flair](/en/miniprogram/flair).
 
 ### Verification and ownership transfers
 

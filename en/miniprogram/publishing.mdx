@@ -13,7 +13,9 @@ Playtests check privileged effects such as posting, moderation, and charging Ene
 
 ## Embed in a post
 
-Published interactive apps can be embedded in posts. From an authenticated same-origin session, send a JSON request to `POST /apps/installs`. Replace the example slug and post ID with actual values. The `post_id` must identify the post.
+Published interactive apps can be embedded in posts. The post's author opens **More actions** at the top of the topic, or the **⋯** menu beside their own reply, selects **Add app**, enters the app's slug or pastes the app page address, and selects **Add**. The app appears at the end of the post, and a line `[app install=ID]` is added to the text. When editing the post, you can move that line elsewhere. Delete it and the app no longer shows.
+
+You can also embed through the API. From an authenticated same-origin session, send a JSON request to `POST /apps/installs`. Replace the example slug and post ID with actual values. The `post_id` must identify the post.
 
 ```json
 { "slug": "my-counter", "post_id": 123 }
