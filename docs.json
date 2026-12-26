@@ -167,6 +167,7 @@
                 "pages": [
                   "planets/dev/introduction",
                   "planets/dev/planet-by-code",
+                  "planets/dev/games",
                   "planets/dev/quickstart",
                   "planets/dev/protocol",
                   "planets/dev/events-and-devices",
@@ -335,6 +336,7 @@
                 "pages": [
                   "en/planets/dev/introduction",
                   "en/planets/dev/planet-by-code",
+                  "en/planets/dev/games",
                   "en/planets/dev/quickstart",
                   "en/planets/dev/protocol",
                   "en/planets/dev/events-and-devices",
