@@ -1,0 +1,223 @@
+---
+title: "用代码搭星球"
+description: "写一个 JavaScript 文件，检查、存进草稿，在游戏里看过再发布"
+---
+
+街区除了用手摆，也可以用代码搭。你写一个 JavaScript 文件，在自己的电脑上运行工具，它检查一遍，存进星球的草稿。发布还是要星球主在游戏里点。
+
+适合用代码做的：
+
+- 迷宫、螺旋塔、整排的店，这些用手摆很费事。
+- 每天换样子的街，例如今天的摊子和昨天不一样。
+- 让 AI 写。把说明书交给它，它能照着写。
+
+不写代码也不缺什么。两种办法用的是同一套积木，还可以混着用。
+
+<Frame caption="工具自带的例子「高塔」，存进草稿、发布以后的样子">
+  <img src="/images/planets/dev-code-tower.webp" alt="沙地上的一座砖塔，绕着塔身的台阶通到塔顶，塔下站着一个人" />
+</Frame>
+
+## 开始之前
+
+- 你是这颗星球的星球主，或者是[共建者](/planets/owners/manage#居民和共建者)，并且「一起建造」开着。
+- 星球已经[开始开拓](/planets/owners/overview#从荒地到开放)。荒芜的星球没有草稿，存不进去。
+- 一台装了 [Node.js](https://nodejs.org) 22.13 或更新版本的电脑。Windows、macOS、Linux 都行。
+
+## 从例子做起
+
+在自己的星球上打开「管理 → 机器人 → 用代码搭」，点「我会写程序，怎么开始」。共建者的菜单里，这一页直接叫「用代码搭」。下面的命令那里都能复制。
+
+<Frame>
+  <img src="/images/planets/dev-code.webp" alt="管理里的「用代码搭」：左边是说明，右边是几行代码和它搭出来的迷宫，下面是第一步「下载工具」" />
+</Frame>
+
+<Steps>
+  <Step title="下载工具">
+    新建一个空文件夹，在里面打开命令行，运行：
+
+    ```bash
+    node -e "fetch('https://planet.nodeloc.com/dev/planet.mjs').then(r=>r.text()).then(t=>fs.writeFileSync('planet.mjs',t))"
+    ```
+
+    工具只有这一个文件，不用再装别的包。
+  </Step>
+  <Step title="连上你的星球">
+    在同一页点「新建钥匙」，先把钥匙复制好，它只显示这一次。再运行，把 `vps` 换成你的节点标识：
+
+    ```bash
+    node planet.mjs link https://planet.nodeloc.com/p/vps
+    ```
+
+    它问你的时候，贴上钥匙，按回车。钥匙不会显示出来。一颗星球用一个文件夹，连一次就行。
+  </Step>
+  <Step title="写一个例子">
+    ```bash
+    node planet.mjs new tower
+    ```
+
+    文件夹里多出两个文件：`world.mjs` 是能直接跑的例子，`说明书.txt` 是全部写法。把 `tower` 换成下面的名字，就是别的例子：
+
+    | 名字 | 是什么 |
+    | --- | --- |
+    | `maze` | 迷宫，每天换一座 |
+    | `tower` | 螺旋塔，走得上去 |
+    | `market` | 两排店，中间的摊子每天换 |
+    | `harbour` | 夜里的港口 |
+    | `station` | 下雪的小站 |
+  </Step>
+  <Step title="检查">
+    ```bash
+    node planet.mjs check world.mjs
+    ```
+
+    ```text
+    走得到：塔顶（8.94 米高）
+    建筑 0/24，摆件 200/400，地面 4/160，人物 1/12，路人 0/24，模型 0/8。平面图：world.svg
+    没有查出问题，可以 push。好不好看，存进草稿以后到游戏里看
+    ```
+
+    检查不联网。它还画一张平面图 `world.svg`，用浏览器就能打开。
+  </Step>
+  <Step title="存进草稿">
+    ```bash
+    node planet.mjs push world.mjs
+    ```
+
+    草稿里已经有东西的话，它先停下来让你选：
+
+    - `--add`：原来的都留着，把代码搭的加进去。
+    - `--replace-all`：整个换掉。原来的那份存在你电脑上的 `.planet` 文件夹里。
+  </Step>
+  <Step title="去看一眼，发布">
+    在游戏里打开「打造」，从高处看一遍，再预览。满意了，由星球主点「发布」。
+
+    <Frame caption="程序存进来以后，开着的建造界面几秒内就换成新的">
+      <img src="/images/planets/dev-code-editor.webp" alt="建造界面里是一座迷宫，右上角写着「你的程序刚刚存过」" />
+    </Frame>
+  </Step>
+</Steps>
+
+想一边改一边看，运行 `node planet.mjs watch world.mjs`，再打开「打造」。你每次保存文件，街上跟着变。
+
+## 一个最小的文件
+
+```js
+import { planet } from "./planet.mjs";
+
+export default () => {
+  const p = planet({ line: "牌子上的一句话", time: "night", ground: "concrete" });
+
+  // 一间朝南的咖啡馆，屋里放一张圆桌，门外两盏路灯
+  const tea = p.building("tea", "cafe", 0, -8, { face: "south", sign: "茶铺" });
+  p.inside(tea, "table_round", 0, 3);
+  p.put("lamp_street", -7, -3).put("lamp_street", 7, -3);
+
+  // 店门口站着老周
+  p.person("boss", { name: "老周", x: 2.5, z: -3, face: "south", look: "vendor", say: "来一碗？" });
+
+  // 走不到茶铺里面，就不让存
+  p.reach("茶铺里面", tea.at(0, 2));
+
+  return p.spawn(0, 12, "north").board(3, 10);
+};
+```
+
+记住三件事，剩下的都在说明书里：
+
+- 单位是米，原点在正中间，x 向东，z 向**南**。地块是 64 × 64 米，坐标从 -32 到 32。
+- `face` 是朝哪边：`"south"`、`"east"`、`"north"`、`"west"`。
+- 楼和人的编号（上面的 `"tea"`、`"boss"`）起好了就别换。任务和机器人靠它找到它们。
+
+[说明书](https://planet.nodeloc.com/dev/planet.txt)里有全部积木的名字和尺寸、全部写法。`new` 的时候也会存一份在你的文件夹里。
+
+### 每天换样子
+
+函数会收到今天的日子。把它当作随机的种子，同一天跑几次都一样，第二天就换了：
+
+```js
+export default ({ day, date, weekday }) => {
+  const p = planet({ line: "摊子每天换", time: "night", ground: "concrete", seed: day });
+  const goods = p.pick(["stall_food", "stall_fruit", "stall_drink"]);
+  p.put(goods, 0, 0, { face: "south" });
+  return p.spawn(0, 12, "north").board(3, 10);
+};
+```
+
+`day` 每天加一，`date` 是 `"2026-12-28"` 这样的日期，`weekday` 从周一的 1 到周日的 7，都按北京时间。随机用 `p.rand()`、`p.pick()`、`p.shuffle()`，不要用 `Math.random()`。
+
+放出去之前，一口气查 30 天：
+
+```bash
+node planet.mjs check world.mjs --days 30
+```
+
+要它每天自己存，用系统的定时任务运行 `node planet.mjs push world.mjs --tell`。存好以后星球主会收到一条消息，点开就能看改了什么。发布还是要人点。
+
+<Frame>
+  <img src="/images/planets/dev-code-changes.webp" alt="建造里的「程序搭好了新的一版」，写着多了和少了多少建筑、摆件和人物，下面是「到街上看看」" />
+</Frame>
+
+## 看懂检查
+
+检查会指出哪一行不对，为什么不对。例如一辆车停在了店门口：
+
+```text
+✖ world.mjs 第 6 行　走不到「茶铺里面」（0, -6.5）
+    走到 (1.1, -4.1) 就断了，前面有「茶铺」的墙挡着（world.mjs 第 4 行）
+▲ world.mjs 第 4 行　「茶铺」门口被挡住了，走不到门前
+    走到 (1.1, -3.6) 就断了，前面有「轿车」挡着（world.mjs 第 5 行）
+```
+
+| 记号 | 意思 |
+| --- | --- |
+| ✖ | 不改存不进去 |
+| ▲ | 存得进去，但多半不对，例如门堵住了，东西插在墙里 |
+| · | 看一眼就行 |
+
+好不好看，它查不出来。存进草稿以后，自己到游戏里走一遍。
+
+## 手改和代码混着用
+
+在建造里动手改过的，程序不会盖掉：
+
+- 同一处两边都改了，留手改的，工具会告诉你是哪几处。那几处想用代码的，加上 `--code`。
+- 在建造里删掉的楼和人，代码不会再放回来。
+- 代码摆的摊子、路灯这类东西，回代码里改。在建造里挪过，它就算另一件，下次代码会再放一件新的。
+
+一颗星球只认一份代码。几个人一起写，就写进同一份，不要各存各的。换电脑时，连 `.planet` 文件夹一起拷过去。
+
+不小心整个换掉了，可以换回来：
+
+```bash
+node planet.mjs restore .planet/before-….json
+```
+
+文件名在换掉的时候会写出来。最近二十份都留着。
+
+## 全部命令
+
+| 命令 | 做什么 |
+| --- | --- |
+| `new 名字` | 写一个例子，已经有 `world.mjs` 就写在旁边 |
+| `check 文件` | 检查，画平面图。`--day 2026-12-28` 或 `--day +1` 看别的日子，`--days 30` 一口气查 30 天 |
+| `link 网址` | 贴一次钥匙，这个文件夹就连到那颗星球 |
+| `push 文件` | 检查，存进草稿。`--tell` 存好以后告诉星球主，一天最多三次 |
+| `watch 文件` | 改了就存 |
+| `pull` | 把现在的草稿取回来，存成 `draft.json` |
+| `restore 文件` | 换回整个换掉之前的那一份 |
+
+自己做的模型（`.glb`，最大 8 MB）和图片（PNG、JPEG，最大 2 MB）放在同一个文件夹里，`push` 会一起传上去，一天最多 40 个。它们照样要[审核](/planets/owners/models-and-pictures#审核)。
+
+## 钥匙
+
+钥匙能看草稿、改草稿、传文件。它不能发布，也碰不到规则、成员和能量。
+
+- 每个人在每颗星球上有一把。丢了就「换一把」，旧的马上作废。
+- 三十天没有登录游戏，钥匙先停用。登录一次，又能用了。
+- 不再是共建者，或者节点换了主人，钥匙就删掉。
+- 星球主在「用代码搭」里看得到谁有钥匙，可以删掉。你自己的钥匙在「设置 → 账号」里也列着。
+- 退出登录时会问你，要不要把钥匙一起删掉。
+
+<Warning>
+`world.mjs` 是一段会在你电脑上运行的程序。别人给的、AI 写的，运行之前先看一遍。工具不让它读到钥匙和别的文件夹，但是它能上网。
+</Warning>

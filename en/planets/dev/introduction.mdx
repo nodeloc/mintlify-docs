@@ -1,7 +1,14 @@
 ---
 title: "Developer overview"
-description: "Control the characters, doors, and lights of your planet from your own program: what it can do and what it learns"
+description: "Build a planet with code, and control its characters, doors, and lights from your own program"
 ---
+
+If you write programs, there are two things you can do on a planet:
+
+- **Build the street with code.** You write one JavaScript file, and a tool saves it to the draft: a maze, a tower, a market that changes every day. Owners and co-builders can do this. See [Build a planet with code](/en/planets/dev/planet-by-code).
+- **Connect a bot.** Your own program speaks for characters and switches doors and lights. The rest of this page is about bots.
+
+## What a bot is
 
 Planet owners can connect their own program to their planet. The program can speak for characters on the street and switch doors and lights. It can also learn that somebody arrived or walked into a certain area.
 
@@ -38,7 +45,7 @@ One bot can control several characters. A planet has up to 12 named characters.
 ## What a program cannot do
 
 - It cannot act on other planets or on the main planet.
-- It cannot change the planet's look, rules, or draft. It cannot remove, mute, or ban anyone.
+- It cannot change the planet's look, rules, or draft. Changing the draft takes [another kind of key](/en/planets/dev/planet-by-code#keys). It cannot remove, mute, or ban anyone.
 - It cannot move energy or give reputation and titles.
 - It cannot act for a player, or control characters that were not assigned to it.
 
@@ -64,6 +71,9 @@ Everyone can see that a planet runs a program: the planet's page in the game say
 ## Next
 
 <CardGroup cols={2}>
+  <Card title="Build a planet with code" icon="code" href="/en/planets/dev/planet-by-code">
+    One file that builds the whole street into your draft.
+  </Card>
   <Card title="Quickstart" icon="play" href="/en/planets/dev/quickstart">
     Ten minutes to a character that is answered by your program.
   </Card>

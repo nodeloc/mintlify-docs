@@ -166,6 +166,7 @@
                 "group": "星球开发",
                 "pages": [
                   "planets/dev/introduction",
+                  "planets/dev/planet-by-code",
                   "planets/dev/quickstart",
                   "planets/dev/protocol",
                   "planets/dev/events-and-devices",
@@ -333,6 +334,7 @@
                 "group": "Planet Development",
                 "pages": [
                   "en/planets/dev/introduction",
+                  "en/planets/dev/planet-by-code",
                   "en/planets/dev/quickstart",
                   "en/planets/dev/protocol",
                   "en/planets/dev/events-and-devices",
