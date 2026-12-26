@@ -1,0 +1,182 @@
+---
+title: "写一个小游戏"
+description: "一个 JavaScript 文件就是一个多人小游戏，朋友点开链接就能进来玩"
+---
+
+密室、抢东西、答题、抓人，都可以自己写。一个游戏就是一个 JavaScript 文件，你只写规矩：哪里亮一个圈，谁踩到了，加几分，什么时候结束。走路、联网、画面和手机上的按钮，游戏都替你做好了。
+
+<Frame caption="示范游戏「末班机房」：从里面锁上的机房，天亮以前要出去">
+  <img src="/images/planets/dev-game-room.webp" alt="第一视角站在夜里的机房，面前一排四盏落地灯，写着大刘、阿芳、老周、小林，最右边那盏是灭的，上面写着「密码 = 锁门人的工号 + 锁门的分钟」和剩下的时间" />
+</Frame>
+
+## 现在能做到哪一步
+
+<Note>
+现在做游戏要受邀请。想做的话，在社区里跟官方说一声。
+</Note>
+
+- 可以做，也可以和朋友一起试玩。程序在**你自己的电脑上**运行，电脑和工具开着，别人才进得来。
+- 还不能发布给所有人。
+- 做游戏没有报酬，也不能向玩家收费。
+
+不在受邀请的名单里，也可以先写。`new` 和 `try` 这两个命令不用账号，也不用联网。
+
+## 开始之前
+
+- 一台装了 [Node.js](https://nodejs.org) 22 或更新版本的电脑。Windows、macOS、Linux 都行。
+- 会一点 JavaScript。不会也可以让 AI 写，把[全部说明](https://planet.nodeloc.com/dev/games.txt)整个交给它。
+
+## 做第一个游戏
+
+<Steps>
+  <Step title="下载工具">
+    新建一个空文件夹，在里面打开命令行，运行：
+
+    ```bash
+    node -e "fetch('https://planet.nodeloc.com/dev/game.mjs').then(r=>r.text()).then(t=>fs.writeFileSync('game.mjs',t))"
+    ```
+
+    工具只有这一个文件，不用再装别的包。
+  </Step>
+  <Step title="写一个例子">
+    ```bash
+    node game.mjs new hello
+    cd hello
+    ```
+
+    `hello` 换成你的游戏的名字，用小写英文。文件夹里有三个文件：`game.js` 是一个能玩的例子「抢灯」，`README.txt` 是全部说明，`game.d.ts` 让编辑器能提示写法。
+  </Step>
+  <Step title="让假人先玩">
+    ```bash
+    node ../game.mjs try
+    ```
+
+    假人玩 200 局，几秒就跑完。哪里写错了、在第几行，会直接告诉你；没有错，就说一局多长、玩家赢几成、有没有人干等。
+  </Step>
+  <Step title="拿一把钥匙">
+    在主星球走进「开拓工坊」，打开「怎么打造」，点「我的游戏」，再点「要一把钥匙」。马上复制下来，它只显示这一次。
+  </Step>
+  <Step title="和朋友一起玩">
+    ```bash
+    node ../game.mjs dev
+    ```
+
+    头一回会问你要钥匙，贴上，按回车。钥匙不会显示出来。然后它给你一条链接，用浏览器打开就到你这一桌，发给朋友，他们也能进来。
+
+    开着它改 `game.js`，存一下，场上马上重开一局新的。按 Ctrl+C 收摊。
+  </Step>
+</Steps>
+
+## 一个完整的例子
+
+一分钟，谁捡的箱子多：
+
+```js
+export default {
+  name: ["抢箱子", "Crates"],                  // [中文, 英文]，只写一句也行
+  about: ["一分钟，谁捡的箱子多。", "One minute. Grab the most crates."],
+  players: [1, 6],                             // 最少、最多几个人，最多 8
+  minutes: 2,                                  // 最长几分钟，1 到 10
+  map: "yard",                                 // 场地
+  late: true,                                  // 中途来的人马上能玩
+
+  async play(r) {
+    const drop = () => r.put("crate_sci", { ...r.spots(1, { near: { x: 0, z: 0 }, within: 14 })[0], glow: "amber", near: 1.2 });
+    const crates = new Set([drop(), drop(), drop(), drop(), drop()]);
+
+    r.on("near", ({ player, thing }) => {      // 有人走到箱子跟前
+      if (!crates.delete(thing)) return;       // 两个人同时碰到，只算先到的
+      thing.remove();
+      player.score += 1;
+      r.sound("coin", { to: player });
+      r.after(1, () => crates.add(drop()));
+    });
+
+    r.hud({ line: ["捡箱子", "Grab the crates"], seconds: 60, score: true });
+    await r.wait(60);
+    const top = Math.max(...r.all.map((p) => p.score));
+    r.end({ winners: r.all.filter((p) => p.score === top) });
+  },
+};
+```
+
+`play` 从头走到尾就是一局。玩家能做的有四件事：走，站进一个圈或者走近一样东西，按按钮，答题。没有跳，没有打。
+
+全部写法在[说明](https://planet.nodeloc.com/dev/games.txt)里：每个命令、九块场地、积木的名字、常见的错，还有一个完整的小密室。
+
+## 选视角
+
+文件开头写一行 `view`，就定下玩家从哪里看：
+
+| 写法 | 玩家怎么看 | 适合 |
+| --- | --- | --- |
+| `view: "first"` | 只能用第一视角 | 密室、找东西 |
+| `view: "above"` | 只能俯视 | 踩格子、抢地盘 |
+| 不写 | 玩家自己选 | 两种都玩得了的 |
+
+进去以前会告诉玩家，进去以后自动换，离开以后回到他原来的视角。它管一整局，不能每个房间各用各的。
+
+## 选场地
+
+`map` 写场地的名字，现成的有九块：
+
+| `map` | 是什么 |
+| --- | --- |
+| `yard` | 机房后面的停车场，中间是一大块平地 |
+| `rooms` | 三间连着的机房，适合密室 |
+| `market` | 夜市 |
+| `servers` | 一间很大的机房 |
+| `station` | 下着雪的车站 |
+| `coast` | 海边 |
+| `oldtown` | 古镇 |
+| `waste` | 废土上的营地 |
+| `campus` | 校园 |
+
+也可以用自己的星球，要是星球主或者[共建者](/planets/owners/manage#居民和共建者)。把 `my-star` 换成星球网址里 `/p/` 后面的那一段：
+
+```bash
+node ../game.mjs place my-star
+```
+
+再把 `map` 写成 `"planet"`。它会列出星球上叫得出名字的东西，程序能给它们安按钮，开关它们的门和灯。柜子、桌子这些小东西，先在「打造」里点中，展开「给程序用」起个名字。星球改过以后，再运行一次。
+
+## 玩家看到什么
+
+点开链接，先问一句才进去：
+
+<Frame>
+  <img src="/images/planets/dev-game-ask.webp" alt="末班机房的门口：标着「试玩版」，写着作者、人数、大约多久，只能用第一视角玩，程序在作者自己的电脑上，下面是「不去了」和「进去」" />
+</Frame>
+
+你的程序知道玩家的用户名、他在场地里的位置、他按了什么、答了什么。它不知道聊天内容、段位、邮箱和人物的样子。
+
+玩家可以举报一个游戏。官方会看到它的名字、作者，和举报的人在那一局里看到的字。
+
+## 要守的规矩
+
+- 游戏里的字和星球上别的字一样，要守规矩。不要冒充官方，不要问玩家要账号、密码和验证码，不要写网址和联系方式。写了，那句话不会显示。
+- 官方可以随时停掉一个游戏，也可以收回做游戏的资格。
+
+## 钥匙
+
+- 每个人一把。丢了就「换一把」，旧的马上作废，正开着的试玩版会断。
+- 三十天没有登录游戏，钥匙先停用。登录一次，又能用了。
+- 不要发给别人，也不要贴到帖子里。拿到它的人能用你的名字开试玩版。
+
+<Warning>
+`game.js` 是一段会在你电脑上运行的程序。别人给的、AI 写的，运行之前先看一遍。
+</Warning>
+
+## 常见问题
+
+<AccordionGroup>
+  <Accordion title="链接打不开了">
+    工具停了或者断网超过一分钟，桌子就收了。重新运行 `dev`，会给一条新的链接。
+  </Accordion>
+  <Accordion title="陌生人进来占着位子">
+    运行 `node ../game.mjs dev --new`。旧的那一桌散掉，换一条新的链接。
+  </Accordion>
+  <Accordion title="写了 view，进去还是老样子">
+    工具是早先下载的，不认得这一项。重新下载一次 `game.mjs`。
+  </Accordion>
+</AccordionGroup>

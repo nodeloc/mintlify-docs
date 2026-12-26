@@ -1,0 +1,186 @@
+---
+title: "Write a small game"
+description: "One JavaScript file is a multiplayer game, and friends join with a link"
+---
+
+Escape rooms, races for crates, quizzes, tag: you can write them yourself. A game is one JavaScript file with nothing but the rules in it: where a circle lights up, who stepped in, how many points that is worth, and when it ends. Walking, networking, graphics, and the buttons on phones are taken care of.
+
+<Frame caption="The example game Last shift: a server room locked from the inside, and you want out before dawn">
+  <img src="/images/planets/en/dev-game-room.webp" alt="First person view of a server room with four floor lamps in a row, named Liu, Fang, Zhou, and Lin. The last one is dark. The rule for the door code and the time left are at the top" />
+</Frame>
+
+## What works today
+
+<Note>
+Making games is by invitation for now. If you want in, tell the staff in the community.
+</Note>
+
+- You can write games and play them with friends. The program runs on **your own computer**. People can only join while your computer and the tool are running.
+- You cannot publish a game for everyone yet.
+- There is no pay for making games, and you cannot charge players.
+
+You can start writing without an invitation. The commands `new` and `try` need no account and no network.
+
+## Before you start
+
+- You need a computer with [Node.js](https://nodejs.org) 22 or newer. Windows, macOS, and Linux all work.
+- You need a little JavaScript, or an AI that writes it for you. Give it the [full manual](https://planet.nodeloc.com/dev/games.txt).
+
+<Note>
+The full manual is in Chinese. An AI reads it well, and `game.d.ts` lists every call. Add `--en` to any command to get English messages.
+</Note>
+
+## Make a first game
+
+<Steps>
+  <Step title="Download the tool">
+    Create an empty folder, open a terminal in it, and run:
+
+    ```bash
+    node -e "fetch('https://planet.nodeloc.com/dev/game.mjs').then(r=>r.text()).then(t=>fs.writeFileSync('game.mjs',t))"
+    ```
+
+    The tool is this one file. There is nothing else to install.
+  </Step>
+  <Step title="Write an example">
+    ```bash
+    node game.mjs new hello --en
+    cd hello
+    ```
+
+    Change `hello` to the name of your game, in small letters. The folder has three files: `game.js` is a playable example, `README.txt` is the full manual, and `game.d.ts` lets your editor suggest what you can write.
+  </Step>
+  <Step title="Let robots play it first">
+    ```bash
+    node ../game.mjs try --en
+    ```
+
+    Robots play 200 rounds in a few seconds. If something is wrong, the tool tells you what and in which line. If not, it tells you how long a round takes, how often players win, and whether anybody just stands around.
+  </Step>
+  <Step title="Get a key">
+    On the main planet, go to the **Builders’ workshop**, open **How to build**, select **My games**, and then **Get a key**. Copy it right away. It is shown only once.
+  </Step>
+  <Step title="Play it with friends">
+    ```bash
+    node ../game.mjs dev --en
+    ```
+
+    The first time, it asks for your key. Paste it and press Enter. The key stays hidden. Then you get a link to your table. Open it in a browser, and send it to friends so they can join.
+
+    Leave it running while you change `game.js`. Each time you save, the table starts a new round with the new version. Press Ctrl+C to stop.
+  </Step>
+</Steps>
+
+## A complete example
+
+One minute, and whoever picks up the most crates wins:
+
+```js
+export default {
+  name: ["抢箱子", "Crates"],                  // [Chinese, English], or just one string
+  about: ["一分钟，谁捡的箱子多。", "One minute. Grab the most crates."],
+  players: [1, 6],                             // fewest and most players, 8 at most
+  minutes: 2,                                  // longest round, 1 to 10 minutes
+  map: "yard",                                 // the place
+  late: true,                                  // people who come late can play at once
+
+  async play(r) {
+    const drop = () => r.put("crate_sci", { ...r.spots(1, { near: { x: 0, z: 0 }, within: 14 })[0], glow: "amber", near: 1.2 });
+    const crates = new Set([drop(), drop(), drop(), drop(), drop()]);
+
+    r.on("near", ({ player, thing }) => {      // somebody walked up to a crate
+      if (!crates.delete(thing)) return;       // two at once: only the first one counts
+      thing.remove();
+      player.score += 1;
+      r.sound("coin", { to: player });
+      r.after(1, () => crates.add(drop()));
+    });
+
+    r.hud({ line: ["捡箱子", "Grab the crates"], seconds: 60, score: true });
+    await r.wait(60);
+    const top = Math.max(...r.all.map((p) => p.score));
+    r.end({ winners: r.all.filter((p) => p.score === top) });
+  },
+};
+```
+
+One run of `play` from start to end is one round. Players can do four things: walk, step into a circle or up to a thing, press a button, and answer a question. There is no jumping and no fighting.
+
+Everything else is in the [manual](https://planet.nodeloc.com/dev/games.txt): every call, the nine places, the names of the pieces, common mistakes, and a complete small escape room.
+
+## Choose the view
+
+A `view` line at the top of the file decides how players see the game:
+
+| Line | What players get | Good for |
+| --- | --- | --- |
+| `view: "first"` | First person only | Escape rooms, searching |
+| `view: "above"` | From above only | Floor tiles, holding ground |
+| Left out | Players choose | Games that work both ways |
+
+Players are told before they go in. The view changes when they enter and goes back to their own choice when they leave. It covers the whole game. You cannot set it per room.
+
+## Choose the place
+
+Set `map` to the name of a place. Nine are ready to use:
+
+| `map` | What it is |
+| --- | --- |
+| `yard` | A car park behind a data center, with a large flat area |
+| `rooms` | Three connected server rooms, good for escape rooms |
+| `market` | A night market |
+| `servers` | One very large server hall |
+| `station` | A railway station in the snow |
+| `coast` | The seaside |
+| `oldtown` | An old town |
+| `waste` | A camp in the wasteland |
+| `campus` | A campus |
+
+You can also use your own planet, if you are its owner or a [co-builder](/en/planets/owners/manage#residents-and-co-builders). Put the word after `/p/` in the address of your planet in place of `my-star`:
+
+```bash
+node ../game.mjs place my-star --en
+```
+
+Then set `map` to `"planet"`. The tool lists everything on the planet that has a name. Your program can put buttons on those things and switch their doors and lights. Small things such as cabinets and tables need a name first: select one in the editor and open **For programs**. Run the command again after you change the planet.
+
+## What players see
+
+A link first shows a short question:
+
+<Frame>
+  <img src="/images/planets/en/dev-game-ask.webp" alt="The door of the example game: marked Test version, with the author, the number of players and the length, a line saying it is first person only, a line saying the program runs on the author's own computer, and two buttons, Not now and Go in" />
+</Frame>
+
+Your program knows each player's username, where they are in the place, what they press, and what they answer. It does not know what they say in chat, their tier, their email, or what their character looks like.
+
+Players can report a game. Staff then see its name, its author, and the words the reporting player saw in that round.
+
+## Rules
+
+- Words in a game follow the same rules as all other words on planets. Don't pose as staff, don't ask for accounts, passwords, or codes, and leave out web addresses and contact details. Lines like that are not shown.
+- Staff can stop a game at any time, and can take back the permission to make games.
+
+## The key
+
+- Everyone has one key. If you lose it, select **Replace it**. The old one stops working at once, and a test version that is running gets cut off.
+- If you don't sign in to the game for thirty days, the key is paused. Sign in once and it works again.
+- Don't give it to anyone or post it. Whoever has it can open test versions in your name.
+
+<Warning>
+`game.js` is a program that runs on your computer. If somebody gave it to you or an AI wrote it, read it before you run it.
+</Warning>
+
+## Common questions
+
+<AccordionGroup>
+  <Accordion title="The link no longer works">
+    If the tool stops or is offline for more than a minute, the table is closed. Run `dev` again to get a new link.
+  </Accordion>
+  <Accordion title="A stranger took a seat">
+    Run `node ../game.mjs dev --new`. The old table is closed, and you get a new link.
+  </Accordion>
+  <Accordion title="I set view, but nothing changed">
+    Your copy of the tool is older than this setting. Download `game.mjs` again.
+  </Accordion>
+</AccordionGroup>
