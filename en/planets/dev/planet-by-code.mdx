@@ -1,0 +1,214 @@
+---
+title: "Build a planet with code"
+description: "Write one JavaScript file, check it, save it to the draft, and publish it after a look in the game"
+---
+
+You can place every building by hand, or you can write code. You write one JavaScript file and run a tool on your own computer. The tool checks the file and saves the result to the draft of your planet. The owner still publishes it in the game.
+
+Code is a good fit for:
+
+- mazes, spiral towers, and whole rows of shops, which take long by hand;
+- a street that changes every day, such as a market with other stalls each night;
+- letting an AI write it. Give it the manual, and it can follow it.
+
+You miss nothing if you don't write code. Both ways use the same pieces, and you can mix them.
+
+<Frame caption="The example tower that comes with the tool, saved and published">
+  <img src="/images/planets/en/dev-code-tower.webp" alt="A brick tower on sand. Steps wind around it to the top, and one person stands at its foot" />
+</Frame>
+
+<Note>
+The tool, its messages, and the manual are in Chinese. This page explains the commands you need.
+</Note>
+
+## Before you start
+
+- You own the planet, or you are a [co-builder](/en/planets/owners/manage#residents-and-co-builders) and **Build together** is on.
+- Building [has started](/en/planets/owners/overview#from-bare-plot-to-open-planet). A barren planet has no draft to save to.
+- You have a computer with [Node.js](https://nodejs.org) 22.13 or newer. Windows, macOS, and Linux all work.
+
+## Start from an example
+
+On your planet, open **Manage → Bots → Build with code** and select **I write code, show me how**. For co-builders, the page is called **Build with code** in the menu itself. You can copy every command below from there.
+
+<Frame>
+  <img src="/images/planets/en/dev-code.webp" alt="Build with code under Manage: an explanation, a few lines of code with the maze they build, and the first step, Download the tool" />
+</Frame>
+
+<Steps>
+  <Step title="Download the tool">
+    Create an empty folder, open a terminal in it, and run:
+
+    ```bash
+    node -e "fetch('https://planet.nodeloc.com/dev/planet.mjs').then(r=>r.text()).then(t=>fs.writeFileSync('planet.mjs',t))"
+    ```
+
+    The tool is this one file. There is nothing else to install.
+  </Step>
+  <Step title="Connect it to your planet">
+    On the same page, select **Make a key** and copy the key. It is shown only once. Then run this command with the slug of your node in place of `vps`:
+
+    ```bash
+    node planet.mjs link https://planet.nodeloc.com/p/vps
+    ```
+
+    Paste the key when the tool asks for it, and press Enter. The key stays hidden. Use one folder per planet. You only connect once.
+  </Step>
+  <Step title="Write an example">
+    ```bash
+    node planet.mjs new tower
+    ```
+
+    The folder now has two more files: `world.mjs`, an example that runs as it is, and `说明书.txt`, the manual. These names give you other examples in place of `tower`:
+
+    | Name | What it is |
+    | --- | --- |
+    | `maze` | A maze, a new one every day |
+    | `tower` | A spiral tower you can climb |
+    | `market` | Two rows of shops, with other stalls between them every day |
+    | `harbour` | A harbour at night |
+    | `station` | A small station in the snow |
+  </Step>
+  <Step title="Check it">
+    ```bash
+    node planet.mjs check world.mjs
+    ```
+
+    The check works offline. It prints what is wrong, how many pieces you use, and whether you can save. It also draws a floor plan, `world.svg`, which opens in any browser.
+  </Step>
+  <Step title="Save it to the draft">
+    ```bash
+    node planet.mjs push world.mjs
+    ```
+
+    If the draft is not empty, the tool stops first and lets you choose:
+
+    - `--add` keeps what is there and adds what the code builds.
+    - `--replace-all` replaces everything. The old draft is kept in the `.planet` folder on your computer.
+  </Step>
+  <Step title="Have a look and publish">
+    Open **Build** in the game, look at the planet from above, then preview it. When it looks right, the owner selects **Publish**.
+
+    <Frame caption="If the building view is open, it changes within seconds after a save">
+      <img src="/images/planets/en/dev-code-editor.webp" alt="The building view with a maze in it. The top right says that your program just saved" />
+    </Frame>
+  </Step>
+</Steps>
+
+To see changes while you write, run `node planet.mjs watch world.mjs` and open **Build**. The street changes each time you save the file.
+
+## A small complete file
+
+```js
+import { planet } from "./planet.mjs";
+
+export default () => {
+  const p = planet({ line: "One line for the planet sign", time: "night", ground: "concrete" });
+
+  // a café that faces south, a round table inside, two street lamps outside
+  const tea = p.building("tea", "cafe", 0, -8, { face: "south", sign: "Tea" });
+  p.inside(tea, "table_round", 0, 3);
+  p.put("lamp_street", -7, -3).put("lamp_street", 7, -3);
+
+  // Joe stands in front of the door
+  p.person("boss", { name: "Joe", x: 2.5, z: -3, face: "south", look: "vendor", say: "A cup of tea?" });
+
+  // do not save when nobody can walk into the café
+  p.reach("inside the café", tea.at(0, 2));
+
+  return p.spawn(0, 12, "north").board(3, 10);
+};
+```
+
+Remember three things. The rest is in the manual.
+
+- Units are metres. The origin is the centre, x points east, and z points **south**. The plot is 64 × 64 metres, so coordinates run from -32 to 32.
+- `face` is the side a thing looks to: `"south"`, `"east"`, `"north"`, or `"west"`.
+- Never change the ids of buildings and people once you use them (`"tea"` and `"boss"` above). Quests and bots find them by id.
+
+The [manual](https://planet.nodeloc.com/dev/planet.txt) lists every piece with its size, and every function. `new` also puts a copy in your folder.
+
+### Change every day
+
+Your function receives today's date. Use it as the seed: the result stays the same for the whole day and changes on the next.
+
+```js
+export default ({ day, date, weekday }) => {
+  const p = planet({ line: "New stalls every day", time: "night", ground: "concrete", seed: day });
+  const goods = p.pick(["stall_food", "stall_fruit", "stall_drink"]);
+  p.put(goods, 0, 0, { face: "south" });
+  return p.spawn(0, 12, "north").board(3, 10);
+};
+```
+
+`day` goes up by one each day, `date` looks like `"2026-12-28"`, and `weekday` runs from 1 for Monday to 7 for Sunday. All three use Beijing time. For chance, use `p.rand()`, `p.pick()`, and `p.shuffle()`, not `Math.random()`.
+
+Before you rely on it, check 30 days in one go:
+
+```bash
+node planet.mjs check world.mjs --days 30
+```
+
+To save it every day, let the scheduler of your system run `node planet.mjs push world.mjs --tell`. The owner then gets a message in the game and can open it to see what changed. Somebody still has to publish.
+
+<Frame>
+  <img src="/images/planets/en/dev-code-changes.webp" alt="The list of changes in the building view: how many buildings, items, and people were added or removed, with a button to look at the street" />
+</Frame>
+
+## Read the check
+
+The check names the line and the reason. Each finding starts with a mark:
+
+| Mark | Meaning |
+| --- | --- |
+| ✖ | You cannot save until this is fixed |
+| ▲ | You can save, but it is probably wrong: a blocked door, a thing stuck in a wall |
+| · | Worth a look |
+
+The check cannot tell whether the street looks good. Walk through it in the game after you save.
+
+## Mix code and changes by hand
+
+The tool never overwrites what somebody changed by hand in the building view:
+
+- If both sides changed the same thing, the change by hand stays, and the tool tells you where. Add `--code` to take the version from the code in those places.
+- Buildings and people deleted in the building view do not come back.
+- Move stalls, lamps, and other items in the code, not in the building view. An item moved by hand counts as another item, so the code puts a new one in the old place.
+
+A planet follows one program. If several people write code, put it all in the same program. When you change computers, copy the `.planet` folder too.
+
+If you replaced everything by accident, you can go back:
+
+```bash
+node planet.mjs restore .planet/before-….json
+```
+
+The tool prints the file name when it replaces the draft. It keeps the last twenty.
+
+## All commands
+
+| Command | What it does |
+| --- | --- |
+| `new name` | Writes an example. If `world.mjs` exists, the example goes next to it |
+| `check file` | Checks the file and draws the plan. `--day 2026-12-28` or `--day +1` shows another day, and `--days 30` checks 30 days |
+| `link address` | Asks for the key once and connects the folder to that planet |
+| `push file` | Checks and saves to the draft. `--tell` also tells the owner, at most three times a day |
+| `watch file` | Saves whenever the file changes |
+| `pull` | Downloads the current draft as `draft.json` |
+| `restore file` | Brings back a draft that was replaced |
+
+Put your own models (`.glb`, up to 8 MB) and pictures (PNG or JPEG, up to 2 MB) in the same folder. `push` uploads them, at most 40 a day. They need [approval](/en/planets/owners/models-and-pictures#approval) like any other upload.
+
+## Keys
+
+A key can read the draft, change it, and upload files. It cannot publish, and it cannot touch rules, members, or energy.
+
+- Each person has one key per planet. If you lose it, select **Replace the key**. The old one stops working at once.
+- A key stops working after thirty days without a sign-in to the game. Sign in once, and it works again.
+- The key is deleted when you are no longer a co-builder, or when the node gets a new owner.
+- The owner sees who has a key under **Build with code** and can delete it. Your own keys are also listed under **Settings → Account**.
+- When you sign out, the game asks whether to delete your keys too.
+
+<Warning>
+`world.mjs` is a program that runs on your computer. If somebody else or an AI wrote it, read it before you run it. The tool keeps it away from your key and your other folders, but it can use the internet.
+</Warning>
