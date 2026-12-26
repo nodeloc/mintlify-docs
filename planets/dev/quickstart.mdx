@@ -1,0 +1,181 @@
+---
+title: "快速开始"
+description: "十分钟，让街上的一个人物由你的程序来回答"
+---
+
+做完这一页，你的星球上会有一个会聊几句、会出题、会带路的人物，由你电脑上的程序控制。
+
+开始之前，你要有：
+
+- 一颗自己的、已经发布过的星球，街上至少有一个[有名字的人](/planets/owners/characters#放一个有名字的人)。
+- 一台装了 [Node.js](https://nodejs.org) 22 或更新版本的电脑。Windows、macOS、Linux 都行。
+
+下面的例子用的是「夜市」样板里的水果摊主陈姐。换成你街上的谁都一样。
+
+## 接上示例程序
+
+<Steps>
+  <Step title="新建机器人，存好令牌">
+    站在自己的星球上，打开「管理 → 机器人」。在「新建一个」里起个名字，点「新建」。
+
+    令牌和新帖播报地址只显示这一次。先存好，再点「存好了」。令牌丢了，就把机器人删掉重建。
+
+    <Frame caption="刚建好的机器人。右边的命令已经填好了令牌（图里遮住了）">
+      <img src="/images/planets/dev-bot-token.webp" alt="管理里的机器人页：左边是只显示一次的令牌和新帖播报地址，右边是怎么接上的三步" />
+    </Frame>
+  </Step>
+  <Step title="选一个人让它来说话">
+    点「去建造」，点中街上的一个人。「谁来回答」选「机器人」，再在「哪一个机器人」里选刚建的那个。
+
+    <Frame>
+      <img src="/images/planets/dev-person.webp" alt="建造里点中水果摊主，右边的「谁来回答」选了机器人，下面选好了是哪一个" />
+    </Frame>
+
+    写好的对话留着别删，程序没开的时候人物会说它。
+  </Step>
+  <Step title="发布">
+    不发布，程序找不到这个人物。
+  </Step>
+  <Step title="下载程序">
+    找一个空文件夹，在里面打开命令行，运行「机器人」页上的「下载命令」：
+
+    ```bash
+    node -e "fetch('https://planet.nodeloc.com/bot/realtime-npc.mjs').then(r=>r.text()).then(t=>fs.writeFileSync('realtime-npc.mjs',t))"
+    ```
+
+    文件夹里会多出一个 `realtime-npc.mjs`。它只有一个文件，不用再装别的包。
+  </Step>
+  <Step title="启动">
+    把 `npb_…` 换成你的令牌：
+
+    ```bash
+    node realtime-npc.mjs npb_… wss://planet.nodeloc.com/npc/gateway
+    ```
+
+    看到这两行就是接上了：
+
+    ```text
+    正在连接 wss://planet.nodeloc.com/npc/gateway
+    已连上 vps，控制 陈姐
+    ```
+
+    「机器人」页上，它也会变成「在线」。
+  </Step>
+  <Step title="去和它说话">
+    走到人物跟前搭话。回答你的是程序：
+
+    ```text
+    陈姐：小北，来了？随便看看。
+          1 考考我   2 带我走走   或者打字
+    ```
+
+    选「考考我」，或者打一句「你是谁」试试。
+  </Step>
+</Steps>
+
+按 `Ctrl+C` 停掉程序。再去搭话，人物会说你写好的对话。
+
+<Note>
+在命令里写令牌适合试用。要一直开着，照[上线和安全](/planets/dev/publishing-and-safety#一直开着)写进文件里。
+</Note>
+
+## 改成自己的
+
+`realtime-npc.mjs` 分两半：
+
+- **前半**是连接用的小库 `NpcBot`。登录、心跳、断线重连它都管了，不用改。
+- **后半**是示例，从写着「实时 NPC 示例」的那段注释开始。
+
+把后半整个换成下面这段，就是一个最小的程序：
+
+```js
+new NpcBot({
+  token: process.argv[2],
+  url: process.argv[3],
+  onReady: ({ planet, npcs }) => console.log(`已连上 ${planet}，控制 ${npcs.map((n) => n.name).join("、")}`),
+  onError: (e) => console.error(e.code, e.message),
+  onTalk({ npc, user, text, choice }, bot) {
+    if (choice === "wave") { bot.emote(npc, "wave"); return "回头见。"; }
+    if (text) return { text: `你说「${text}」，我记下了。`, input: true };
+    return { text: `你好，${user.name}。有话留给星球主吗？`, choices: [{ id: "wave", label: "没有，再见" }], input: true };
+  },
+}).start();
+```
+
+重新启动，和人物说几句：
+
+```text
+陈姐：你好，小北。有话留给星球主吗？
+小北：招牌灯坏了
+陈姐：你说「招牌灯坏了」，我记下了。
+```
+
+每次有人点开人物、选了选项或者打了一句话，`onTalk` 就运行一次。返回什么，对方就看到什么。
+
+| 收到 | 是什么 |
+| --- | --- |
+| `npc` | 找的是哪个人物，它的编号 |
+| `user` | 谁在说话：`id`、`name`、`role` |
+| `text` | 对方打的字。没打字就没有 |
+| `choice` | 对方选的选项的 `id`。没选就没有 |
+| `visit`、`room` | 临时代号和分线，见[动静和机关](/planets/dev/events-and-devices) |
+
+`text` 和 `choice` 都没有，就是刚点开。
+
+| 返回 | 是什么 |
+| --- | --- |
+| `text` | 回答，最多 400 字。只有这一样时，可以直接返回一个字符串 |
+| `choices` | 选项，最多 4 个，每个 `label` 最多 40 字。`id` 只能用小写字母、数字、`-` 和 `_` |
+| `input` | `true` 时对方可以打字 |
+| `link` | 一个 https 链接 |
+
+人物还能动：`bot.say(npc, "…")` 当众说话，`bot.emote(npc, "wave")` 做动作，`bot.move(npc, 5, 8)` 走过去。坐标单位是米，原点在星球中心，x 向东，z 向南。
+
+## 接大模型
+
+改示例里的 `think()`。它收到对方打的字，返回要说的话。原来是几条写死的规则，换成下面这段，就能接上任何提供 `chat/completions` 接口的服务：
+
+```js
+async function think(text, user) {
+  const r = await fetch(process.env.LLM_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.LLM_KEY}` },
+    body: JSON.stringify({
+      model: process.env.LLM_MODEL,
+      messages: [
+        { role: "system", content: "你是夜市里卖水果的陈姐，说话简短，每次只说一两句。" },
+        { role: "user", content: text },
+      ],
+    }),
+    signal: AbortSignal.timeout(5000),
+  }).catch(() => null);
+  if (!r?.ok) return "刚才走神了，你再说一遍？";
+  return (await r.json()).choices[0].message.content;
+}
+```
+
+服务的地址、密钥和模型名写在环境变量 `LLM_URL`、`LLM_KEY`、`LLM_MODEL` 里。
+
+- 最好在 6 秒内答完。超过 6 秒，对方先看到写好的对话；30 秒内补上的回答仍然会送到。所以选快一点的模型，让它说短一点。
+- 对方打的字是陌生人写的，会有人试着套话。密钥不要写进提示词，也不要让模型直接执行命令。
+- 对方说的话会交给这个服务，别用来收集隐私。
+
+## 没有反应
+
+<AccordionGroup>
+  <Accordion title="显示 bad_token">
+    令牌抄错了，或者机器人已经删掉。重新建一个。
+  </Accordion>
+  <Accordion title="显示「控制 0 个 NPC，先到编辑器里指定一个」">
+    人物还没有交给这个机器人，或者改完没发布。
+  </Accordion>
+  <Accordion title="显示 replaced">
+    同一个令牌在别处又启动了一次。一个令牌同时只能有一个程序在用，后来的顶掉先来的。
+  </Accordion>
+  <Accordion title="显示「还没连上」">
+    看看地址有没有抄错，网络通不通。程序会一直重试。
+  </Accordion>
+  <Accordion title="程序在线，人物说的却是写好的对话">
+    程序 6 秒内没有回答，或者回答没有被收下。看看命令行里有没有错误代码，例如 `invalid_op`（回答是空的，或者超过 400 字）和 `bad_words`（有不能用的词）。
+  </Accordion>
+</AccordionGroup>

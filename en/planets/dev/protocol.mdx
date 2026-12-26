@@ -1,0 +1,258 @@
+---
+title: "Protocol"
+description: "Connecting, signing in, heartbeats, every message and field, errors, close codes, and limits"
+---
+
+If you write JavaScript, use `NpcBot` from the [example program](/en/planets/dev/quickstart) and skip this page. For any other language, follow this page.
+
+The current protocol version is 2.
+
+## Connect
+
+The address is `wss://planet.nodeloc.com/npc/gateway`. It is a plain WebSocket, and both sides send JSON text. A message you send can be up to 8 KB.
+
+<Steps>
+  <Step title="Connect and receive hello">
+    ```json
+    {"t":"hello","v":2,"heartbeat_ms":30000}
+    ```
+  </Step>
+  <Step title="Send identify within 10 seconds">
+    ```json
+    {"op":"identify","token":"npb_…","v":2}
+    ```
+  </Step>
+  <Step title="Receive ready: you are signed in">
+    It lists the characters you control and the things you can switch.
+  </Step>
+  <Step title="Send a heartbeat every 30 seconds">
+    ```json
+    {"op":"heartbeat"}
+    ```
+
+    The game answers with `{"t":"heartbeat"}`. If it receives nothing from you for 75 seconds, it closes the connection.
+  </Step>
+</Steps>
+
+Once you have used `watch` or `set`, the game also sends a WebSocket ping every 10 seconds and closes the connection after 25 seconds without a reply. Common WebSocket libraries reply on their own, so you do not need to write anything.
+
+A token can have only one connection at a time. A new connection replaces the old one.
+
+## A minimal example
+
+This is Python with one package, [websockets](https://pypi.org/project/websockets/) (`pip install websockets`). The token and the address are in the environment variables `NPC_TOKEN` and `NPC_GATEWAY`.
+
+```python
+import asyncio, json, os
+import websockets
+
+async def main():
+    pause = 1
+    async for ws in websockets.connect(os.environ["NPC_GATEWAY"]):  # reconnects by itself
+        beat = None
+        try:
+            async for raw in ws:
+                print("in ", raw)
+                e = json.loads(raw)
+                if e["t"] == "hello":
+                    await send(ws, {"op": "identify", "token": os.environ["NPC_TOKEN"], "v": 2}, secret=True)
+                    beat = asyncio.create_task(heartbeat(ws, e["heartbeat_ms"] / 1000))
+                elif e["t"] == "ready":
+                    pause = 1
+                elif e["t"] == "interact":
+                    said = e.get("text")
+                    text = f'You said "{said}"?' if said else f"Hello, {e['user']['name']}."
+                    await send(ws, {"op": "reply", "interaction": e["interaction"], "text": text, "input": True, "ref": "1"})
+        except websockets.ConnectionClosed:
+            pass
+        finally:
+            if beat: beat.cancel()
+        if ws.close_code in (1009, 4004, 4005, 4008):  # bad token, signed in elsewhere, message too large, too many errors: find the reason first
+            return print("Not reconnecting:", ws.close_code)
+        await asyncio.sleep(pause)  # wait longer each time, up to 30 seconds
+        pause = min(pause * 2, 30)
+
+async def send(ws, m, secret=False):
+    raw = json.dumps(m, ensure_ascii=False)
+    print("out", "identify" if secret else raw)  # keep the token out of the log
+    await ws.send(raw)
+
+async def heartbeat(ws, every):
+    while True:
+        await asyncio.sleep(every)
+        await send(ws, {"op": "heartbeat"})
+
+asyncio.run(main())
+```
+
+Somebody walks up, starts a dialogue, and types “When do you close”. The program prints:
+
+```text
+in  {"t":"hello","v":2,"heartbeat_ms":30000}
+out identify
+in  {"t":"ready","bot":{"id":"bot_48f1…","name":"小摊机器人"},"planet":"vps","npcs":[{"id":"fruit","name":"陈姐","x":-5.7,"z":-1.1}],"things":[{"id":"hostel","kind":"building","what":"shop","x":-6.5,"z":-12.5,"door":true,"light":true}, …]}
+in  {"t":"interact","interaction":"i_cb1a…","npc":"fruit","room":"r_1c48…","visit":"v_be34…","user":{"id":"u_3175…","name":"Robin","role":"visitor"}}
+out {"op": "reply", "interaction": "i_cb1a…", "text": "Hello, Robin.", "input": true, "ref": "1"}
+in  {"t":"ack","ref":"1"}
+in  {"t":"interact","interaction":"i_96d0…","npc":"fruit","room":"r_1c48…","visit":"v_be34…","user":{"id":"u_3175…","name":"Robin","role":"visitor"},"text":"When do you close"}
+out {"op": "reply", "interaction": "i_96d0…", "text": "You said \"When do you close\"?", "input": true, "ref": "1"}
+in  {"t":"ack","ref":"1"}
+out {"op": "heartbeat"}
+in  {"t":"heartbeat"}
+```
+
+IDs are shortened here, and only the first entry of `things` is shown.
+
+## What you send
+
+`op` says what kind of message it is.
+
+| op | Purpose | Fields |
+| --- | --- | --- |
+| `identify` | Sign in | `token`, and `v` set to 2 |
+| `heartbeat` | Heartbeat | |
+| `reply` | Answer one interaction. Only that person sees it | `interaction`, `text`, optional `choices`, `input`, `link` |
+| `say` | Speak in public, shown above the head and in the chat | `npc`, `text`, optional `room` |
+| `emote` | Make a gesture | `npc`, `emote`, optional `room` |
+| `move` | Walk somewhere | `npc`, `x`, `z`, optional `room` |
+| `watch` | Choose which events you want | `events`, `areas`, optional `room` |
+| `set` | Switch a door or a light | `thing`, at least one of `door` and `light`, optional `room` |
+| `progress` | This person has done the quest step decided by your program | `visit`, `task`, optional `step` |
+
+Everything except `identify` and `heartbeat` can carry a `ref` of your own, up to 64 characters. If it worked, you receive an `ack` with the same `ref`. If not, the `error` carries it.
+
+`room` limits a message to one room, which the game calls a shard. Without it, the message applies to all of them. See [Rooms](/en/planets/dev/events-and-devices#rooms).
+
+### Fields
+
+| Field | Value |
+| --- | --- |
+| `interaction` | Copied from the `interact` you received |
+| `text` | 1 to 400 characters |
+| `choices` | Up to 4 of `{"id":"yes","label":"Yes"}`. An `id` has up to 40 characters: lowercase letters, digits, `-`, and `_`. A `label` has up to 40 characters |
+| `input` | `true` lets the person type. Default `false` |
+| `link` | An https link, up to 300 characters, without a username or password |
+| `npc` | ID of a character, from `npcs` in `ready` |
+| `emote` | `wave`, `nod`, `clap`, `phone` (look at a phone), `point`, `give` (hand something over), `lean`, or `type` |
+| `x`, `z` | Position in metres, -64 to 64, from the centre of the planet. x points east, z points south. If the spot cannot be reached, the character stops as close as possible |
+| `events` | Any of `enter`, `leave`, `area`, `use`. An empty `[]` turns all of them off |
+| `areas` | Up to 20 areas, such as `{"id":"hall","x":0,"z":8,"r":3}`: ID, centre, and radius. The radius is 0.5 to 20 metres. IDs must be unique |
+| `thing` | Number of a building or name of an item, from `things` in `ready` |
+| `door` | `open` or `closed` |
+| `light` | `on` or `off` |
+| `visit` | The temporary code, copied from a message you received |
+| `task` | Quest ID, shown below the quest under **Manage → Quests** |
+| `step` | Which step, counted from 1, up to 6 |
+
+Each `watch` replaces the one before. It also reports again who is present and who is in which area.
+
+## What you receive
+
+`t` says what kind of message it is. Skip any `t` you do not know, as new ones may be added.
+
+| t | When | Fields |
+| --- | --- | --- |
+| `hello` | Right after connecting | `v`, `heartbeat_ms` |
+| `ready` | Signed in. Sent again when you publish and your characters or things have changed. Programs that have used `watch` or `set` get it after every publish | `bot`, `planet`, `npcs`, `things` |
+| `interact` | Somebody started a dialogue, picked a choice, or typed something | `interaction`, `npc`, `room`, `visit`, `user`, maybe `text` or `choice` |
+| `room` | A room opened or closed. Only after `watch` | `room`, `open` |
+| `enter` | Somebody arrived | `room`, `visit`, maybe `user` |
+| `leave` | Somebody left | `room`, `visit`, maybe `user` |
+| `area` | Somebody walked into or out of an area | `area`, `in`, `room`, `visit`, maybe `user` |
+| `use` | Somebody used something | `kind`, `room`, `visit`, maybe `thing`, `user` |
+| `ack` | A message with a `ref` worked | `ref` |
+| `heartbeat` | Answer to your heartbeat | |
+| `error` | A message did not work. The connection stays open | `code`, `message`, maybe `ref` |
+
+### Fields
+
+| Field | What it is |
+| --- | --- |
+| `bot` | `id` and `name` of this bot |
+| `planet` | The planet's identifier, the part after `/p/` in its address |
+| `npcs` | Characters you control: `id`, `name`, and where they stand, `x` and `z` |
+| `things` | Buildings and named items: `id`, `kind` (`building` or `item`), `what` (type of front or item), `x`, `z`, `door`, `light`. The last two are true or false: whether it has a door or a light you can switch |
+| `interaction` | ID of this interaction, needed for the answer |
+| `room` | Which room |
+| `visit` | Temporary code for this person's current visit |
+| `user` | `id` is the number in the game, `name` the username, and `role` one of `owner`, `moderator`, `builder` (co-builder), `resident`, `visitor` |
+| `text` | What they typed, up to 200 characters |
+| `choice` | `id` of the choice they picked |
+| `open` | `true` for opened, `false` for closed |
+| `area` | `id` of the area |
+| `in` | `true` for walked in, `false` for walked out |
+| `kind` | What they used: `seat`, `screen`, `mirror`, `star` (star terminal), `portal` (gateway), or `board` (planet sign) |
+| `thing` | Name of that item. Missing if it has no name |
+
+`message` is an explanation in Chinese for the person writing the program. It names the wrong field. In your code, check `code`.
+
+## Answer an interaction
+
+- Each `interact` takes one answer, and only the person who asked sees it.
+- After 6 seconds without an answer, the person sees the written lines first. An answer within 30 seconds still arrives, unless they have walked away.
+- If they say something else before you answer, only the last message counts. An answer to the earlier one is not delivered, but you still receive an `ack`.
+- If `link` does not lead to the community, the person first sees the full address and then decides.
+
+## Errors
+
+The connection stays open after an error, and you can go on sending.
+
+| code | Meaning |
+| --- | --- |
+| `invalid_json` | Not JSON |
+| `invalid_op` | Wrong format, or `v` is not 2 |
+| `not_identified` | Not signed in yet |
+| `already_identified` | Already signed in |
+| `npc_not_found` | You do not control this character, or it is not published yet |
+| `thing_not_found` | Nothing has this name, or it is not published yet |
+| `task_not_found` | There is no such quest, or it has no step decided by a program |
+| `no_door` | It has no door you can switch |
+| `no_light` | It has no light |
+| `room_not_found` | There is no such room. It has probably just closed |
+| `too_many` | Too many things are switched off |
+| `rate_limited` | Too fast. This message was not carried out. If you still want it, send it again a little later |
+| `bad_words` | The text or a choice contains words that are not allowed. This message was not carried out |
+| `internal` | Something went wrong on the server. Try again later |
+
+This is what they look like:
+
+```json
+{"t":"error","code":"npc_not_found","message":"这个 NPC 不归你控制","ref":"2"}
+{"t":"error","code":"invalid_op","message":"link：只收 https 链接，不能带用户名","ref":"12"}
+{"t":"error","code":"rate_limited","message":"平均两秒最多说一句","ref":"s5"}
+```
+
+## Close codes
+
+| Code | Meaning | Reconnect? |
+| --- | --- | --- |
+| 1009 | A message was larger than 8 KB | After fixing it |
+| 1012 | The planet's identifier changed | Yes |
+| 4001 | No sign-in within 10 seconds | Yes |
+| 4004 | The token does not work: mistyped, bot deleted, node has a new owner, or the owner is banned from the whole game | No |
+| 4005 | The same token signed in elsewhere | No |
+| 4008 | Too many errors, or more than thirty connections from one address | After fixing it |
+| Others | Network problem, or the server is restarting | Yes |
+
+Double the pause after each failed attempt, up to 30 seconds.
+
+## Limits
+
+| What | On average | At once |
+| --- | --- | --- |
+| All messages except `set` | 5 per second | 10 |
+| `say` | 1 every two seconds | 5 |
+| `watch` | 1 every ten seconds | 5 |
+| `set` | 10 per second | 20 |
+| Doors and lights really changing | 2 times per second | 10 |
+| Errors | 1 per second | 60, then the connection is closed |
+
+If you switch doors and lights faster than that, it is not an error. The changes are kept and applied together when it is their turn, and the `ack` comes then. If you said several things about one item, the last one counts.
+
+At most 60 things on a planet can have their door closed or their light off at the same time, all programs together.
+
+Events have limits too. See [Count more reliably](/en/planets/dev/events-and-devices#count-more-reliably).
+
+## The original
+
+The game carries its own copy of the protocol, in Chinese: [planet.nodeloc.com/bot/protocol.txt](https://planet.nodeloc.com/bot/protocol.txt). It is what **See the protocol (in Chinese)** on the Bots page opens.

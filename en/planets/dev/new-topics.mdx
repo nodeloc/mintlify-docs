@@ -1,0 +1,63 @@
+---
+title: "New topic announcements"
+description: "Let a character on your planet say it out loud when your node has a new topic"
+---
+
+Besides its token, every bot has an **address for new topics**. When somebody opens this address with the number of a topic at the end, the character announces the title of that topic to everyone.
+
+You do not need to write a program, and none has to be running.
+
+## Prepare
+
+1. Create a bot under **Manage → Bots** and save the **Address for new topics**. Like the token, it is shown only once.
+2. While building, select a person, set **Who answers** to **A bot**, choose the bot, and publish.
+
+If a bot already controls a character, use the address of that bot. If it controls several characters, the first one speaks.
+
+## With Planet announcer
+
+Planet announcer is a [bot app](/en/miniprogram/bots) in the community. It opens your address by itself when the node has a new topic. If it is not in the list of bots you can install, the community has not published it yet. [Send it yourself](#send-it-yourself) instead.
+
+1. In the community, open **Manage** on your node and go to **Bots**.
+2. Find **Planet announcer** among the bots you can install, enter the address, and install it on the node.
+
+All nodes with Planet announcer share 500 announcements a day. When they are used up, announcements continue at 08:00 Beijing time.
+
+## Send it yourself
+
+Anything that can open a web address will do, with `GET` or `POST`:
+
+```bash
+curl https://planet.nodeloc.com/npc/hooks/nph_…/topics/10106
+```
+
+Replace `nph_…` with your own address and `10106` with the number of the topic. If it worked, you get:
+
+```json
+{"announced":true}
+```
+
+<Frame caption="The announcement, above the character and in the chat">
+  <img src="/images/planets/en/dev-news.webp" alt="The fruit seller announces a new topic. The same line is in the chat at the bottom left" />
+</Frame>
+
+The game looks up the title in the community itself. If the address leaks, others can only repeat real topics. They cannot make the character say anything else.
+
+## When nothing is announced
+
+| Answer | Reason |
+| --- | --- |
+| `{"announced":false}` | This topic was announced within the last ten minutes, no character is assigned to this bot, or the title contains words that are not allowed |
+| 404 `topic_not_found` | The topic does not exist, is not public, does not belong to your node, or is no longer among the newest ones |
+| 404 `hook_not_found` | The address is mistyped, or the bot was deleted |
+| 429 `rate_limited` | Too many. One address can announce up to 20 topics in ten minutes. Try again a little later |
+
+An error looks like this. The message is in Chinese:
+
+```json
+{"error":{"code":"topic_not_found","message":"帖子不存在、不公开或不属于本节点"}}
+```
+
+## Change the address
+
+You cannot change only the address. Delete the bot and create a new one. The old address and the old token stop working at once.

@@ -1,0 +1,258 @@
+---
+title: "协议"
+description: "连接、登录、心跳，全部消息和字段，错误、关闭码和限制"
+---
+
+用 JavaScript 写，直接用[示例程序](/planets/dev/quickstart)里的 `NpcBot`，不用看这一页。用别的语言，照着这一页写。
+
+协议现在是第 2 版。
+
+## 连接
+
+地址是 `wss://planet.nodeloc.com/npc/gateway`。这是普通的 WebSocket，收发的都是 JSON 文本，你发的每一条不能超过 8 KB。
+
+<Steps>
+  <Step title="连上，收到 hello">
+    ```json
+    {"t":"hello","v":2,"heartbeat_ms":30000}
+    ```
+  </Step>
+  <Step title="10 秒内发 identify">
+    ```json
+    {"op":"identify","token":"npb_…","v":2}
+    ```
+  </Step>
+  <Step title="收到 ready，就是登录好了">
+    里面有归你管的人物，和你能开关的东西。
+  </Step>
+  <Step title="每 30 秒发一次 heartbeat">
+    ```json
+    {"op":"heartbeat"}
+    ```
+
+    会收到 `{"t":"heartbeat"}`。75 秒没收到你的任何消息，游戏会断开。
+  </Step>
+</Steps>
+
+用过 `watch` 或 `set` 以后，游戏还会每 10 秒发一次 WebSocket 的 ping，25 秒没有回音就断开。常见的 WebSocket 库都会自己回答，不用写。
+
+一个令牌同时只能有一条连接。后连上的顶掉先连上的。
+
+## 最小的例子
+
+这是 Python 写的，只用了 [websockets](https://pypi.org/project/websockets/) 一个包（`pip install websockets`）。令牌和地址写在环境变量 `NPC_TOKEN` 和 `NPC_GATEWAY` 里。
+
+```python
+import asyncio, json, os
+import websockets
+
+async def main():
+    pause = 1
+    async for ws in websockets.connect(os.environ["NPC_GATEWAY"]):  # 断开了自己重连
+        beat = None
+        try:
+            async for raw in ws:
+                print("收到", raw)
+                e = json.loads(raw)
+                if e["t"] == "hello":
+                    await send(ws, {"op": "identify", "token": os.environ["NPC_TOKEN"], "v": 2}, secret=True)
+                    beat = asyncio.create_task(heartbeat(ws, e["heartbeat_ms"] / 1000))
+                elif e["t"] == "ready":
+                    pause = 1
+                elif e["t"] == "interact":
+                    said = e.get("text")
+                    text = f"你说「{said}」？" if said else f"你好，{e['user']['name']}。"
+                    await send(ws, {"op": "reply", "interaction": e["interaction"], "text": text, "input": True, "ref": "1"})
+        except websockets.ConnectionClosed:
+            pass
+        finally:
+            if beat: beat.cancel()
+        if ws.close_code in (1009, 4004, 4005, 4008):  # 令牌不能用、在别处登录了、消息太大、错误太多：先找原因
+            return print("不再重连：", ws.close_code)
+        await asyncio.sleep(pause)  # 越隔越久，最多 30 秒
+        pause = min(pause * 2, 30)
+
+async def send(ws, m, secret=False):
+    raw = json.dumps(m, ensure_ascii=False)
+    print("发送", "identify" if secret else raw)  # 令牌不要写进日志
+    await ws.send(raw)
+
+async def heartbeat(ws, every):
+    while True:
+        await asyncio.sleep(every)
+        await send(ws, {"op": "heartbeat"})
+
+asyncio.run(main())
+```
+
+一个人走过来搭话，又打了一句「几点收摊」，程序打印出来的是：
+
+```text
+收到 {"t":"hello","v":2,"heartbeat_ms":30000}
+发送 identify
+收到 {"t":"ready","bot":{"id":"bot_48f1…","name":"小摊机器人"},"planet":"vps","npcs":[{"id":"fruit","name":"陈姐","x":-5.7,"z":-1.1}],"things":[{"id":"hostel","kind":"building","what":"shop","x":-6.5,"z":-12.5,"door":true,"light":true}, …]}
+收到 {"t":"interact","interaction":"i_aded…","npc":"fruit","room":"r_8898…","visit":"v_5fea…","user":{"id":"u_c5b2…","name":"小北","role":"visitor"}}
+发送 {"op": "reply", "interaction": "i_aded…", "text": "你好，小北。", "input": true, "ref": "1"}
+收到 {"t":"ack","ref":"1"}
+收到 {"t":"interact","interaction":"i_890a…","npc":"fruit","room":"r_8898…","visit":"v_5fea…","user":{"id":"u_c5b2…","name":"小北","role":"visitor"},"text":"几点收摊"}
+发送 {"op": "reply", "interaction": "i_890a…", "text": "你说「几点收摊」？", "input": true, "ref": "1"}
+收到 {"t":"ack","ref":"1"}
+发送 {"op": "heartbeat"}
+收到 {"t":"heartbeat"}
+```
+
+这里把编号截短了，`things` 只留了第一样。
+
+## 你发送的
+
+每条消息用 `op` 说明是哪一种。
+
+| op | 作用 | 字段 |
+| --- | --- | --- |
+| `identify` | 登录 | `token`，`v` 写 2 |
+| `heartbeat` | 心跳 | |
+| `reply` | 回答一次搭话，只有对方看得到 | `interaction`、`text`，可选 `choices`、`input`、`link` |
+| `say` | 当众说一句，显示在头顶，也进聊天 | `npc`、`text`，可选 `room` |
+| `emote` | 做动作 | `npc`、`emote`，可选 `room` |
+| `move` | 走过去 | `npc`、`x`、`z`，可选 `room` |
+| `watch` | 要哪几种动静 | `events`、`areas`，可选 `room` |
+| `set` | 开关一扇门、一处灯 | `thing`，`door` 和 `light` 至少写一个，可选 `room` |
+| `progress` | 任务里由程序判定的那一步，这个人做到了 | `visit`、`task`，可选 `step` |
+
+除了 `identify` 和 `heartbeat`，都可以带一个 `ref`（最多 64 个字符，自己编）。办成了会收到带同样 `ref` 的 `ack`，出错了 `error` 里也有它。
+
+`room` 是分线。写了只对那一条有效，不写就是全部。见[分线](/planets/dev/events-and-devices#分线)。
+
+### 字段
+
+| 字段 | 写什么 |
+| --- | --- |
+| `interaction` | 照抄收到的 `interact` 里的 |
+| `text` | 1 到 400 字 |
+| `choices` | 最多 4 个 `{"id":"yes","label":"好"}`。`id` 最多 40 个字符，只能用小写字母、数字、`-` 和 `_`；`label` 最多 40 字 |
+| `input` | `true` 时对方可以打字，默认 `false` |
+| `link` | https 链接，最多 300 个字符，不能带用户名和密码 |
+| `npc` | 人物的编号，在 `ready` 的 `npcs` 里 |
+| `emote` | `wave` 挥手、`nod` 点头、`clap` 鼓掌、`phone` 看手机、`point` 指路、`give` 递东西、`lean` 靠着、`type` 打字 |
+| `x`、`z` | 位置，单位米，-64 到 64。原点在星球中心，x 向东，z 向南。走不到，就停在最近的地方 |
+| `events` | `enter`、`leave`、`area`、`use` 里的几种。空的 `[]` 表示都不要了 |
+| `areas` | 最多 20 块圈起来的地方，`{"id":"hall","x":0,"z":8,"r":3}`：编号、圆心和半径。半径 0.5 到 20 米，编号不能重复 |
+| `thing` | 楼的编号或者摆件的名字，在 `ready` 的 `things` 里 |
+| `door` | `open` 或 `closed` |
+| `light` | `on` 或 `off` |
+| `visit` | 照抄收到的消息里的临时代号 |
+| `task` | 任务编号，在「管理 → 任务」那个任务的下面 |
+| `step` | 第几步，从 1 数起，最多 6 |
+
+每发一次 `watch`，就顶掉上一次的，并且从头报一遍谁在场、谁在圈里。
+
+## 你收到的
+
+每条消息用 `t` 说明是哪一种。遇到不认识的 `t`，跳过就好，以后会添新的。
+
+| t | 什么时候 | 字段 |
+| --- | --- | --- |
+| `hello` | 一连上 | `v`、`heartbeat_ms` |
+| `ready` | 登录成功。重新发布以后，你管的人物或东西变了，会再来一次；用过 `watch` 或 `set` 的程序每次发布都会收到 | `bot`、`planet`、`npcs`、`things` |
+| `interact` | 有人搭话、选了选项、打了一句话 | `interaction`、`npc`、`room`、`visit`、`user`，可能有 `text` 或 `choice` |
+| `room` | 一条分线开了或关了，`watch` 以后才有 | `room`、`open` |
+| `enter` | 有人来了 | `room`、`visit`，可能有 `user` |
+| `leave` | 有人走了 | `room`、`visit`，可能有 `user` |
+| `area` | 有人进出圈起来的地方 | `area`、`in`、`room`、`visit`，可能有 `user` |
+| `use` | 有人用了东西 | `kind`、`room`、`visit`，可能有 `thing`、`user` |
+| `ack` | 带 `ref` 的一条办成了 | `ref` |
+| `heartbeat` | 对心跳的回应 | |
+| `error` | 有一条没办成，连接还在 | `code`、`message`，可能有 `ref` |
+
+### 字段
+
+| 字段 | 是什么 |
+| --- | --- |
+| `bot` | 这个机器人的 `id` 和 `name` |
+| `planet` | 星球的标识，就是网址 `/p/` 后面那一段 |
+| `npcs` | 归你管的人物：`id`、`name`，和摆在哪里 `x`、`z` |
+| `things` | 楼和起了名字的摆件：`id`、`kind`（`building` 或 `item`）、`what`（门面或摆件的种类）、`x`、`z`、`door`、`light`。后两个是真假：有没有能开关的门、灯 |
+| `interaction` | 这一次搭话的编号，回答时要用 |
+| `room` | 哪一条分线 |
+| `visit` | 这个人这一次来访的临时代号 |
+| `user` | `id` 是游戏内编号，`name` 是用户名，`role` 是 `owner`（星球主）、`moderator`（管理）、`builder`（共建者）、`resident`（居民）、`visitor`（访客）之一 |
+| `text` | 对方打的字，最多 200 字 |
+| `choice` | 对方选的选项的 `id` |
+| `open` | `true` 开了，`false` 关了 |
+| `area` | 圈起来的地方的 `id` |
+| `in` | `true` 走进去，`false` 走出来 |
+| `kind` | 用了什么：`seat` 坐下、`screen` 屏幕、`mirror` 镜子、`star` 星图机、`portal` 传送门、`board` 星球牌 |
+| `thing` | 那件摆件的名字。没起名字就没有这一项 |
+
+`message` 是给写程序的人看的中文说明，会说是哪个字段不对。程序里判断要用 `code`。
+
+## 回答一次搭话
+
+- 每次 `interact` 只收一次回答，只有搭话的人看得到。
+- 6 秒内没有回答，对方先看到写好的对话。30 秒内补上的仍然会送到，除非人已经走开。
+- 对方不等回答又说了一句，以最后一句为准。前面那一句的回答不会送到，但照样收到 `ack`。
+- `link` 不是社区自己的网址时，对方会先看到完整的地址，再决定去不去。
+
+## 错误
+
+出错以后连接还在，可以接着发。
+
+| code | 意思 |
+| --- | --- |
+| `invalid_json` | 不是 JSON |
+| `invalid_op` | 格式不对，或者 `v` 不是 2 |
+| `not_identified` | 还没登录 |
+| `already_identified` | 已经登录过了 |
+| `npc_not_found` | 这个人物不归你管，或者还没发布 |
+| `thing_not_found` | 没有叫这个名字的东西，或者还没发布 |
+| `task_not_found` | 没有这个任务，或者里面没有由程序判定的一步 |
+| `no_door` | 它没有能开关的门 |
+| `no_light` | 它没有灯 |
+| `room_not_found` | 没有这条分线，多半是刚关 |
+| `too_many` | 关着的东西太多了 |
+| `rate_limited` | 太快了，这一条没有执行。还要的话，过一会儿再发 |
+| `bad_words` | 话里或者选项里有不能用的词，这一条没有执行 |
+| `internal` | 服务器出错，稍后再试 |
+
+实际收到的样子：
+
+```json
+{"t":"error","code":"npc_not_found","message":"这个 NPC 不归你控制","ref":"2"}
+{"t":"error","code":"invalid_op","message":"link：只收 https 链接，不能带用户名","ref":"12"}
+{"t":"error","code":"rate_limited","message":"平均两秒最多说一句","ref":"s5"}
+```
+
+## 关闭码
+
+| 关闭码 | 意思 | 要重连吗 |
+| --- | --- | --- |
+| 1009 | 有一条超过了 8 KB | 改好了再连 |
+| 1012 | 星球换了标识 | 重连 |
+| 4001 | 10 秒内没有登录 | 重连 |
+| 4004 | 令牌不能用：抄错了，机器人删掉了，节点换了主人，或者星球主被官方全站封禁 | 不要 |
+| 4005 | 同一个令牌在别处登录了 | 不要 |
+| 4008 | 错误太多，或者同一个地址开了超过三十条连接 | 改好了再连 |
+| 其它 | 网络断了，或者服务器在重启 | 重连 |
+
+重连的间隔逐次加倍，最多 30 秒。
+
+## 限制
+
+| 项目 | 平均 | 一口气最多 |
+| --- | --- | --- |
+| 除 `set` 以外的全部消息 | 每秒 5 条 | 10 条 |
+| `say` | 两秒 1 句 | 5 句 |
+| `watch` | 十秒 1 次 | 5 次 |
+| `set` | 每秒 10 次 | 20 次 |
+| 门和灯真正变化 | 每秒 2 回 | 10 回 |
+| 出错 | 每秒 1 次 | 60 次，再多就断开 |
+
+门和灯说得比这快，不会出错，会先记着，轮到了一起变，`ack` 也等到那时。同一样东西说了几次，最后一次算数。
+
+一颗星球上最多 60 样东西同时关着门或者灭着灯，几个程序合在一起算。
+
+收到的动静也有上限，见[数得准一点](/planets/dev/events-and-devices#数得准一点)。
+
+## 原文
+
+游戏自己也带着一份协议：[planet.nodeloc.com/bot/protocol.txt](https://planet.nodeloc.com/bot/protocol.txt)。「机器人」页上的「看看协议」打开的就是它。

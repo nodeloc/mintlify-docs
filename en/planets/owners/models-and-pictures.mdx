@@ -1,0 +1,105 @@
+---
+title: "Models and pictures"
+description: "Upload your own GLB models and screen pictures, limits, approval, and the planet picture"
+---
+
+When the blocks are not enough, you can upload models you made and put pictures on screens. Uploading, approval and placing are all free. Everyone who can change the draft can upload: the owner, and co-builders while **Build together** is on. You need a computer for it.
+
+## Upload a model
+
+<Steps>
+  <Step title="Open My models">
+    In the **Buildings** step of the editor, choose **My models** below and press **Upload a model**.
+  </Step>
+  <Step title="Choose a file">
+    Choose a GLB file, or drop it in. If something is wrong, you are told right away.
+  </Step>
+  <Step title="Check the size">
+    The figure beside the model is 1.7 m tall. Move **How tall** until it looks right. Then give it a name and decide whether it **Blocks the way**. When that is off, people can walk through it.
+  </Step>
+  <Step title="Place it">
+    Press **Upload and place**, then click the ground. Uploaded models stay in the list. Press **Place it** to place one again.
+  </Step>
+</Steps>
+
+<Frame>
+  <img src="/images/planets/en/owners-model.webp" alt="Uploading a model: the model and a figure for scale on the left, its name, How tall, triangles and Upload and place on the right" />
+</Frame>
+
+### Limits for models
+
+| What | Limit |
+| --- | --- |
+| Format | GLB (glTF 2.0 binary) with the textures inside |
+| File size | 8 MB |
+| Triangles | 60,000 |
+| Textures | 8, up to 2048 pixels per side, PNG or JPEG |
+| Materials | 16 |
+| Placed on one planet | 8. The same model placed twice counts as two |
+
+Fewer triangles are better. Many visitors use a phone. Up to 10,000 triangles and textures of 1024 pixels are plenty.
+
+### When you export
+
+- From Blender, choose **glTF Binary (.glb)**. 1 unit is 1 metre, Y is up, the front faces +Z, and the origin is in the middle of the base.
+- If the file uses centimetres or millimetres, the game converts it. Move **How tall** if it looks wrong.
+- Leave compression such as Draco or Meshopt off, and do not use KTX2 textures.
+- Animations do not play. In the street the model stands still.
+- Lamps and cameras inside the file do nothing. A glowing material looks bright itself but does not light what is around it. Place a lamp for that.
+- People cannot walk into a model. For a house they can enter, use a building.
+
+### If it does not upload
+
+| Message | What to do |
+| --- | --- |
+| The file is too large, the limit is 8 MB. | Make the textures smaller, use fewer triangles |
+| It has … triangles, the limit is 60000. | Simplify the model and export it again |
+| It has … textures, the limit is 8. | Combine textures into one |
+| It has … materials, the limit is 16. | Combine materials |
+| The textures are not inside the file. Export it as GLB. | Export one .glb file, not a separate .gltf |
+| It uses an extension that is not supported yet: … | Turn off compression and similar options, export again |
+| The textures of one material use different UVs, offsets, rotations or scales. | Make them the same and export again |
+| There is nothing visible in it. | Check that the model was selected when you exported |
+| It has too many parts or too much data and would take a lot of memory to open. | Merge parts, remove animations you do not need |
+| It cannot be read. It may not be a GLB, or it is damaged. | Export it again |
+
+## Put a picture on a screen
+
+1. Place a screen and select it.
+2. Under **What it shows**, choose **A picture**.
+3. Under **Choose a picture**, take one you uploaded before, or upload a new one.
+
+You can choose PNG, JPEG and WebP. Large pictures are made smaller, to at most 2048 pixels per side and 2 MB.
+
+## Approval
+
+Staff look at each model and picture before others can see it, usually within a day or two.
+
+- You and your co-builders see it at once and can already place it.
+- You can publish a version that uses it. The version is **Waiting for approval** and goes live by itself once the file is approved.
+- The result comes as a message in the game.
+
+| Status | Meaning |
+| --- | --- |
+| Waiting for approval | Only people who can change the draft see it |
+| Approved | Everyone sees it once you publish |
+| Not approved | The reason is beside it. Uploading the same file again does not help. Change it, or use another one |
+
+These are not approved: somebody else's work used without permission, illegal or adult content, posing as staff or as somebody else. A file can also be taken down later if there is a copyright problem.
+
+| Message | Meaning |
+| --- | --- |
+| That is enough uploads for today. Come back tomorrow. | Each person can upload up to 40 files a day |
+| Too many files are waiting for approval | Each person can have up to 20 files waiting |
+
+Files that are not used for 30 days are deleted. Used means used in the draft, in the live version, or in an older version you can still go back to. If you need a deleted file, upload it again.
+
+## The planet picture
+
+The star map card and the planet sign can show a picture of your planet. You take it in the game and cannot upload one instead. Each planet has one, and only the owner can change it.
+
+1. In the **Preview** step, press **Take a planet picture**. **Manage → Look** leads there too.
+2. Drag to move the view, scroll to zoom.
+3. Press **Take it**. Then press **Try again**, or **Use this one**.
+
+It needs approval too. Until then the old picture stays. To take it down, press **Remove picture** under **Manage → Look**.

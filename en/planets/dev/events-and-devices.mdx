@@ -1,0 +1,253 @@
+---
+title: "Events and devices"
+description: "Know when somebody arrives, walks into an area, or uses something. Switch doors and lights, and decide a quest step"
+---
+
+Besides speaking for characters, a program can do two more things: follow what happens on the planet, and switch doors and lights. Together they make a door that opens after the right answer, or a lamp that goes out when somebody steps near it.
+
+This works only on planets that are open. All examples use `NpcBot` from the [example program](/en/planets/dev/quickstart#make-it-your-own): keep the first half of `realtime-npc.mjs` and replace the second half with the example.
+
+## Follow events
+
+You receive events only after you say with `watch` which ones you want.
+
+| Event | When |
+| --- | --- |
+| `enter` | Somebody arrived. People who are already there when you call `watch` are reported too |
+| `leave` | Somebody left |
+| `area` | Somebody walked into or out of an area you marked |
+| `use` | Somebody sat down, or used a screen, mirror, star terminal, gateway, or planet sign |
+
+This program prints everything it receives. The marked area is under the big tree in the **Night market** template:
+
+```js
+new NpcBot({
+  token: process.argv[2],
+  url: process.argv[3],
+  onReady(info, bot) {
+    for (const t of info.things) if (t.door || t.kind === "item") console.log(t.id, t.what, t.door ? "door" : "no door", t.light ? "light" : "no light");
+    bot.watch({ events: ["enter", "leave", "area", "use"], areas: [{ id: "tree", x: -5, z: -5.5, r: 3 }] });
+  },
+  onTalk: ({ user }) => `Hello, ${user.name}.`,
+  onEvent: (e) => console.log(JSON.stringify(e)),
+  onError: (e) => console.error(e.code, e.message),
+}).start();
+```
+
+Somebody arrives, walks to the tree, talks to the character, sits down, and leaves:
+
+```text
+hostel shop door light
+noodle open door light
+store shop door light
+arcade open door light
+lamp lamp_street no door light
+{"t":"room","room":"r_742a…","open":true}
+{"t":"enter","room":"r_742a…","visit":"v_0e77…"}
+{"t":"area","area":"tree","in":true,"room":"r_742a…","visit":"v_0e77…"}
+{"t":"use","kind":"seat","room":"r_742a…","visit":"v_0e77…","user":{"id":"u_3175…","name":"Robin","role":"visitor"}}
+{"t":"area","area":"tree","in":false,"room":"r_742a…","visit":"v_0e77…","user":{"id":"u_3175…","name":"Robin","role":"visitor"}}
+{"t":"leave","room":"r_742a…","visit":"v_0e77…","user":{"id":"u_3175…","name":"Robin","role":"visitor"}}
+{"t":"room","room":"r_742a…","open":false}
+```
+
+IDs are shortened. Note `user`: it appears only after they have talked.
+
+## Temporary codes
+
+`visit` stands for one visit of one person. It does not say who it is.
+
+- The code is new on every visit. If the same person comes again, you cannot tell.
+- Once they have talked to a character of this bot, messages for the rest of that visit also carry `user`. The code stays the same, so the earlier messages of that visit can be matched to them as well.
+- Reloading the page is not a new visit. You receive `leave`, then `enter` right after, with the same code.
+- If the connection drops or a phone goes to the background, the place is kept for 25 seconds. They count as present during that time. `leave` comes after it.
+
+With many areas, you can tell roughly which way somebody goes. The privacy policy tells players so. Mark only the areas you need.
+
+## Rooms
+
+When a planet is crowded, it is split into several rooms that cannot see each other. The game shows them to players as shards, such as “Shard 1”. Each has a name, `room`, and every interaction and event carries it.
+
+- Keep separate counts per `room`. Do not add up people from two rooms.
+- A room closes when everybody has left. The next one has a new name, so do not store names.
+- `say`, `emote`, `move`, and `set` can carry a `room` and then apply only there. Without it, they apply everywhere. In `NpcBot` it is the last argument: `bot.say(npc, "The door is open", room)`.
+
+## What you can switch
+
+| Thing | Where to find its name | Door | Light |
+| --- | --- | --- | --- |
+| Building | Select it while building and open **Front**. At the end it says **Its number is …** | The entrance on the ground floor. Buildings you cannot enter have none | The whole building at once, with the lamps inside but not those hung outside |
+| Item | You name it. Select it while building and fill in **Name** under **For programs** | **Wall with doorway**, **Arch**, and **Memorial gate** | Everything that shines, except fire |
+
+A name can have up to 24 characters: lowercase letters, digits, `-`, and `_`. It must be unique on the planet. Publish afterwards.
+
+<Frame caption="A street lamp gets the name lamp">
+  <img src="/images/planets/en/dev-tag.webp" alt="A street lamp is selected while building. On the right, the Name field under For programs says lamp" />
+</Frame>
+
+- A closed door is a curtain of light. Nobody can walk through it, sit on the seats behind it, or use what is there. People can still talk through it.
+- A door within one metre of the landing spot cannot be closed.
+- Somebody who stands in the doorway when it closes is moved back to the side they came from.
+- Anyone locked in can always leave through the star map. Still, do not use this to annoy people.
+- By day you can hardly see that a light is off.
+
+Within half a minute after your program disconnects, all doors open and all lights come on. Publishing the planet also resets them. So put what should be closed into `onReady`, which runs again after every connection.
+
+If several programs hold the same thing, it is closed as long as one of them says so. Each program can only take back what it said itself.
+
+## Example: a door that opens after the right answer
+
+This uses the hostel in the **Night market** template. Its number is `hostel`. Replace it with your own building.
+
+```js
+const DOOR = "hostel"; // number of the building to close
+const timers = new Map(); // when to close again, per room
+
+new NpcBot({
+  token: process.argv[2],
+  url: process.argv[3],
+  onReady(info, bot) {
+    bot.set(DOOR, { door: "closed" }); // say it again after every reconnect and every publish
+  },
+  onTalk({ npc, room, choice }, bot) {
+    if (!choice) return { text: "Which port does SSH use by default?", choices: ["22", "80", "3306"].map((n) => ({ id: n, label: n })) };
+    if (choice !== "22") return "Wrong.";
+    bot.set(DOOR, { door: "open" }, room);
+    bot.say(npc, "The door is open", room);
+    clearTimeout(timers.get(room));
+    timers.set(room, setTimeout(() => bot.set(DOOR, { door: "closed" }, room), 10_000));
+    return "Right. The door stays open for ten seconds.";
+  },
+  onError: (e) => console.error(e.code, e.message),
+}).start();
+```
+
+After you start it, a curtain of light closes the entrance:
+
+<Frame>
+  <img src="/images/planets/en/dev-gate-shut.webp" alt="A curtain of light in the entrance of the hostel, with a player standing outside" />
+</Frame>
+
+Talk to the character and pick the right answer. The curtain goes away and comes back ten seconds later:
+
+<Frame>
+  <img src="/images/planets/en/dev-gate-open.webp" alt="After the right answer the entrance is open, and the character has said “The door is open”" />
+</Frame>
+
+```text
+陈姐:  Which port does SSH use by default?
+Robin: 80
+陈姐:  Wrong.
+陈姐:  Which port does SSH use by default?
+Robin: 22
+陈姐:  Right. The door stays open for ten seconds.
+```
+
+## Example: a lamp that goes out when somebody steps near it
+
+Place a street lamp, name it `lamp`, and publish. Then move `SPOT` next to the lamp:
+
+```js
+const SPOT = { id: "spot", x: 0, z: 8, r: 3 }; // a circle: centre and radius, in metres
+const inside = new Map(); // who is in the circle, per room
+
+new NpcBot({
+  token: process.argv[2],
+  url: process.argv[3],
+  onReady: (info, bot) => { bot.watch({ events: ["area"], areas: [SPOT] }); },
+  onTalk: () => "Go and stand in front of the street lamp.",
+  onEvent(e, bot) {
+    if (e.t === "room") { inside.delete(e.room); return; } // opened: count from zero. closed: forget it
+    if (e.t !== "area") return;
+    const here = inside.get(e.room) ?? new Set();
+    inside.set(e.room, here);
+    const before = here.size;
+    if (e.in) here.add(e.visit); else here.delete(e.visit);
+    if (!before !== !here.size) bot.set("lamp", { light: here.size ? "off" : "on" }, e.room); // from nobody to somebody, or back
+  },
+  onError: (e) => console.error(e.code, e.message),
+}).start();
+```
+
+The lamp goes out when somebody walks into the circle and comes on again when they walk out. It stays off while anyone else is still inside.
+
+<Frame caption="Left: nobody in the circle. Right: somebody has stepped in, and the lamp is off">
+  <img src="/images/planets/en/dev-lamp.webp" alt="Two pictures of the same street at night. In the left one the street lamp is on, in the right one a player stands in front of it and it is off" />
+</Frame>
+
+## Example: a quest step decided by your program
+
+[Your own quests](/en/planets/owners/own-quests) can have a step **Decided by your program**. When your program finds that somebody has done it, it sends `progress`.
+
+<Steps>
+  <Step title="Write the quest">
+    Under **Manage → Quests**, write a quest and set **What to do** of one step to **Decided by your program**. You need a bot before you can pick it.
+  </Step>
+  <Step title="Copy the quest ID">
+    After you save, a line **Quest ID for your program** appears below the quest.
+
+    <Frame>
+      <img src="/images/planets/en/dev-quest.webp" alt="A quest on the Quests page. At the bottom is the quest ID with a copy button" />
+    </Frame>
+  </Step>
+  <Step title="Write the program">
+    Put the ID into `TASK`:
+
+    ```js
+    const TASK = "quest ID"; // copy it from Manage, under Quests
+    const numbers = new Map(); // the number I am thinking of, per visit
+
+    new NpcBot({
+      token: process.argv[2],
+      url: process.argv[3],
+      onReady: (info, bot) => { bot.watch({ events: ["leave"] }); },
+      onTalk({ visit, text }, bot) {
+        if (!numbers.has(visit)) numbers.set(visit, 1 + Math.floor(Math.random() * 100));
+        const right = numbers.get(visit), n = Number(text);
+        if (!text || !Number.isInteger(n)) return { text: "I am thinking of a number from 1 to 100. Guess.", input: true };
+        if (n !== right) return { text: n < right ? "Higher." : "Lower.", input: true };
+        numbers.delete(visit);
+        bot.progress(visit, TASK);
+        return "That is it.";
+      },
+      onEvent: (e) => { if (e.t === "leave") numbers.delete(e.visit); }, // gone, no need to remember
+      onError: (e) => console.error(e.code, e.message),
+    }).start();
+    ```
+  </Step>
+</Steps>
+
+```text
+陈姐:  I am thinking of a number from 1 to 100. Guess.
+Robin: 50
+陈姐:  Higher.
+       …
+Robin: 92
+陈姐:  That is it.
+```
+
+- It counts only if this step is the one they are on. If it is not their turn yet, already done, or they have left, there is no error and nothing happens.
+- `visit` can come from any message, so a step such as “stand in the circle” works too.
+- If a quest has two steps decided by a program, say which one: `bot.progress(visit, TASK, 2)`.
+- While your program is not connected, people on this step see the quest on hold. Their progress is kept.
+
+## Did it work?
+
+`set` and `watch` return a Promise with `"ok"`, or an [error code](/en/planets/dev/protocol#errors). It is `"offline"` if you are not connected, and `"timeout"` after ten seconds without an answer. They do not throw errors.
+
+`say`, `emote`, and `move` do not wait. If you want to know, use `do` to send anything from the [protocol](/en/planets/dev/protocol#what-you-send):
+
+```js
+if ((await bot.do({ op: "say", npc, text: "The door is open", room })) !== "ok") console.log("Not said");
+```
+
+## Count more reliably
+
+Events are sent as well as possible, but some can get lost. `interact` never does.
+
+- Areas are checked every half second. Somebody who dashes through may not be reported.
+- One person can cause up to 4 `area` and `use` events per second, 20 at once.
+- One connection receives up to 100 `area` and `use` events per second, 400 at once.
+- If your program reads too slowly and 1 MB piles up, events are held back.
+
+Lost events are not sent again. If you worry about your count, call `watch` again from time to time and count from zero.

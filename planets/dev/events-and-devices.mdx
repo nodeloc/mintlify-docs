@@ -1,0 +1,253 @@
+---
+title: "动静和机关"
+description: "知道有人来了、走进哪里、用了什么，开关门和灯，判定任务里的一步"
+---
+
+程序除了替人物说话，还能做两件事：看场上的动静，开关门和灯。合在一起，就能做出答对了才开的门、有人踩到就灭的灯。
+
+这些只在已经开放的星球上有。下面的例子都用[示例程序](/planets/dev/quickstart#改成自己的)里的 `NpcBot`：留下 `realtime-npc.mjs` 的前半，后半换成例子。
+
+## 看动静
+
+用 `watch` 说好要哪几种，才会收到。
+
+| 事件 | 什么时候 |
+| --- | --- |
+| `enter` | 有人来了。`watch` 的时候已经在场的，也报一遍 |
+| `leave` | 有人走了 |
+| `area` | 有人走进或走出你圈起来的地方 |
+| `use` | 有人坐下，或者用了屏幕、镜子、星图机、传送门、星球牌 |
+
+这个程序把收到的都打印出来。圈起来的地方是「夜市」样板里那棵大树底下：
+
+```js
+new NpcBot({
+  token: process.argv[2],
+  url: process.argv[3],
+  onReady(info, bot) {
+    for (const t of info.things) if (t.door || t.kind === "item") console.log(t.id, t.what, t.door ? "有门" : "没有门", t.light ? "有灯" : "没有灯");
+    bot.watch({ events: ["enter", "leave", "area", "use"], areas: [{ id: "tree", x: -5, z: -5.5, r: 3 }] });
+  },
+  onTalk: ({ user }) => `你好，${user.name}。`,
+  onEvent: (e) => console.log(JSON.stringify(e)),
+  onError: (e) => console.error(e.code, e.message),
+}).start();
+```
+
+一个人来了，走到树下，和人物说了话，坐下，再离开：
+
+```text
+hostel shop 有门 有灯
+noodle open 有门 有灯
+store shop 有门 有灯
+arcade open 有门 有灯
+lamp lamp_street 没有门 有灯
+{"t":"room","room":"r_63c2…","open":true}
+{"t":"enter","room":"r_63c2…","visit":"v_06d8…"}
+{"t":"area","area":"tree","in":true,"room":"r_63c2…","visit":"v_06d8…"}
+{"t":"use","kind":"seat","room":"r_63c2…","visit":"v_06d8…","user":{"id":"u_c5b2…","name":"小北","role":"visitor"}}
+{"t":"area","area":"tree","in":false,"room":"r_63c2…","visit":"v_06d8…","user":{"id":"u_c5b2…","name":"小北","role":"visitor"}}
+{"t":"leave","room":"r_63c2…","visit":"v_06d8…","user":{"id":"u_c5b2…","name":"小北","role":"visitor"}}
+{"t":"room","room":"r_63c2…","open":false}
+```
+
+编号截短了。注意 `user`：说过话以后才有。
+
+## 临时代号
+
+`visit` 指的是一个人的一次来访，不说是谁。
+
+- 每次进来都换新的。同一个人下次再来，认不出。
+- 和这个机器人的人物说过话以后，这一次剩下的消息里多一个 `user`。代号没有变，所以前面收到的也对得上是同一个人。
+- 刷新页面不算新的一次：先报走了，马上又报来了，代号还是原来那个。
+- 断了线、手机切到后台，位子会留 25 秒。这段时间还算在场，过了才报 `leave`。
+
+圈起来的地方多了，大致看得出一个人往哪走。隐私政策里也是这么告诉玩家的，所以只圈用得着的地方。
+
+## 分线
+
+人多的时候，一颗星球会分成几条分线，互相看不见。每条有一个名字 `room`，搭话和动静的消息都带着它。
+
+- 按 `room` 分开记账，别把两条里的人加在一起。
+- 人走空了，这条就关掉。下次再开是新的名字，所以别把名字存下来。
+- `say`、`emote`、`move`、`set` 可以带 `room`，只对那一条有效，不写就是全部。在 `NpcBot` 里它是最后一个参数：`bot.say(npc, "门开了", room)`。
+
+## 能开关什么
+
+| 东西 | 编号在哪里 | 门 | 灯 |
+| --- | --- | --- | --- |
+| 楼 | 建造里点中它，翻到「门面」，最下面写着「它的编号是…」 | 一楼的门口。进不去的楼没有 | 整栋一起灭，摆在里面的灯也算，挂在外面的不算 |
+| 摆件 | 自己起。建造里点中它，在「给程序用」下面填「名字」 | 带门洞的墙、拱门、牌坊有 | 会亮的都有，火不算 |
+
+名字只能用小写字母、数字、`-` 和 `_`，最多 24 个，在一颗星球上不能重复。起完要发布。
+
+<Frame caption="给一盏路灯起名叫 lamp">
+  <img src="/images/planets/dev-tag.webp" alt="建造里点中一盏路灯，右边「给程序用」下面的「名字」里写着 lamp" />
+</Frame>
+
+- 门关上是一道光幕，走不过去，里面的椅子坐不到，东西也用不了。隔着它还能说话。
+- 离落地点一米以内的门不能关。
+- 关门时站在门口的人，会退回来的那一边。
+- 关在里面的人随时可以从星图走掉。不过别拿这个为难人。
+- 白天灯灭了不大看得出来。
+
+程序断开以后半分钟内，门都打开，灯都亮起来。重新发布星球也从头算。所以把要关的写在 `onReady` 里，每次接上都会再说一遍。
+
+几个程序管着同一样东西时，有一个说关着就是关着。每个程序只能收回自己说的。
+
+## 例子：答对了才开的门
+
+用的是「夜市」样板的旅社，编号是 `hostel`。换成你自己的那栋楼。
+
+```js
+const DOOR = "hostel"; // 要关的那栋楼的编号
+const timers = new Map(); // 每条分线上，什么时候关门
+
+new NpcBot({
+  token: process.argv[2],
+  url: process.argv[3],
+  onReady(info, bot) {
+    bot.set(DOOR, { door: "closed" }); // 断开过、重新发布过，都要再说一遍
+  },
+  onTalk({ npc, room, choice }, bot) {
+    if (!choice) return { text: "SSH 默认用哪个端口？", choices: ["22", "80", "3306"].map((n) => ({ id: n, label: n })) };
+    if (choice !== "22") return "不对。";
+    bot.set(DOOR, { door: "open" }, room);
+    bot.say(npc, "门开了", room);
+    clearTimeout(timers.get(room));
+    timers.set(room, setTimeout(() => bot.set(DOOR, { door: "closed" }, room), 10_000));
+    return "对。门开十秒。";
+  },
+  onError: (e) => console.error(e.code, e.message),
+}).start();
+```
+
+启动以后，门口落下光幕：
+
+<Frame>
+  <img src="/images/planets/dev-gate-shut.webp" alt="旅社门口有一道光幕，一个玩家站在门外" />
+</Frame>
+
+和人物说话，选对了，光幕收起来，十秒以后再关上：
+
+<Frame>
+  <img src="/images/planets/dev-gate-open.webp" alt="答对以后，旅社门口的光幕没有了，人物头顶写着「门开了」" />
+</Frame>
+
+```text
+陈姐：SSH 默认用哪个端口？
+小北：80
+陈姐：不对。
+陈姐：SSH 默认用哪个端口？
+小北：22
+陈姐：对。门开十秒。
+```
+
+## 例子：有人踩到就灭的灯
+
+先摆一盏路灯，起名叫 `lamp`，发布。再把 `SPOT` 挪到灯的旁边：
+
+```js
+const SPOT = { id: "spot", x: 0, z: 8, r: 3 }; // 圈起来的地方：圆心和半径，单位米
+const inside = new Map(); // 每条分线上，谁在圈里
+
+new NpcBot({
+  token: process.argv[2],
+  url: process.argv[3],
+  onReady: (info, bot) => { bot.watch({ events: ["area"], areas: [SPOT] }); },
+  onTalk: () => "站到路灯前面去试试。",
+  onEvent(e, bot) {
+    if (e.t === "room") { inside.delete(e.room); return; } // 开了从头数，关了就忘掉
+    if (e.t !== "area") return;
+    const here = inside.get(e.room) ?? new Set();
+    inside.set(e.room, here);
+    const before = here.size;
+    if (e.in) here.add(e.visit); else here.delete(e.visit);
+    if (!before !== !here.size) bot.set("lamp", { light: here.size ? "off" : "on" }, e.room); // 从没人到有人，或者反过来
+  },
+  onError: (e) => console.error(e.code, e.message),
+}).start();
+```
+
+走进圈里灯就灭，走出来又亮。圈里还有别人，灯就不会亮。
+
+<Frame caption="左：圈里没有人。右：有人站进去，路灯灭了">
+  <img src="/images/planets/dev-lamp.webp" alt="同一条夜里的街：左边路灯亮着，右边一个玩家站在路灯前面，灯灭了" />
+</Frame>
+
+## 例子：由程序判定的任务
+
+[自己的任务](/planets/owners/own-quests)里可以有一步「由你的程序判定」。程序觉得对方做到了，就发 `progress`。
+
+<Steps>
+  <Step title="写任务">
+    在「管理 → 任务」写一个任务，其中一步的「做什么」选「由你的程序判定」。要先有一个机器人才选得到。
+  </Step>
+  <Step title="复制任务编号">
+    存下以后，任务下面多出一行「任务编号，写进你的程序里」。
+
+    <Frame>
+      <img src="/images/planets/dev-quest.webp" alt="管理里的任务页，任务的最下面有任务编号和复制按钮" />
+    </Frame>
+  </Step>
+  <Step title="写程序">
+    把编号填进 `TASK`：
+
+    ```js
+    const TASK = "任务编号"; // 在「管理」的「任务」里复制
+    const numbers = new Map(); // 每个来访的人，我想的是几
+
+    new NpcBot({
+      token: process.argv[2],
+      url: process.argv[3],
+      onReady: (info, bot) => { bot.watch({ events: ["leave"] }); },
+      onTalk({ visit, text }, bot) {
+        if (!numbers.has(visit)) numbers.set(visit, 1 + Math.floor(Math.random() * 100));
+        const right = numbers.get(visit), n = Number(text);
+        if (!text || !Number.isInteger(n)) return { text: "我想了一个 1 到 100 的数，猜猜看。", input: true };
+        if (n !== right) return { text: n < right ? "大一点。" : "小一点。", input: true };
+        numbers.delete(visit);
+        bot.progress(visit, TASK);
+        return "猜对了。";
+      },
+      onEvent: (e) => { if (e.t === "leave") numbers.delete(e.visit); }, // 人走了，不用再记
+      onError: (e) => console.error(e.code, e.message),
+    }).start();
+    ```
+  </Step>
+</Steps>
+
+```text
+陈姐：我想了一个 1 到 100 的数，猜猜看。
+小北：50
+陈姐：小一点。
+      …
+小北：32
+陈姐：猜对了。
+```
+
+- 对方正好做到这一步才算数。没轮到、已经过了、人已经走了，都不会出错，也什么都不发生。
+- `visit` 从哪条消息里来都行，所以「站到圈里来」这样的一步也能做。
+- 一个任务里有两步都归程序判定，就写明是第几步：`bot.progress(visit, TASK, 2)`。
+- 程序没连着的时候，等在这一步的人会看到任务停着，进度还在。
+
+## 知道办成了没有
+
+`set` 和 `watch` 返回一个 Promise，办成了是 `"ok"`，不然是[错误代号](/planets/dev/protocol#错误)。没连上是 `"offline"`，十秒没有回音是 `"timeout"`。它们不会抛出错误。
+
+`say`、`emote`、`move` 不等结果。想知道，用 `do` 发[协议](/planets/dev/protocol#你发送的)里的任何一条：
+
+```js
+if ((await bot.do({ op: "say", npc, text: "门开了", room })) !== "ok") console.log("没说成");
+```
+
+## 数得准一点
+
+场上的动静是尽量送到，不保证一条不少。搭话的 `interact` 不会丢。
+
+- 圈起来的地方每半秒看一次，一眨眼就穿过去的可能报不到。
+- 一个人每秒最多惹出 4 条 `area` 和 `use`，一口气最多 20 条。
+- 一条连接每秒最多收到 100 条 `area` 和 `use`，一口气最多 400 条。
+- 程序收得太慢，积了 1 MB，场上的动静就先不发了。
+
+丢的不会补。怕数错，隔一阵再 `watch` 一次，从头数。
