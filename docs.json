@@ -46,6 +46,31 @@
                 ]
               },
               {
+                "group": "NodeLoc 星球",
+                "pages": [
+                  "planets/overview",
+                  "planets/first-steps",
+                  "planets/avatar-and-clothes",
+                  "planets/quests-and-rewards",
+                  "planets/blackout",
+                  "planets/planets-and-people",
+                  "planets/safety-and-privacy",
+                  "planets/faq"
+                ]
+              },
+              {
+                "group": "星球主",
+                "pages": [
+                  "planets/owners/overview",
+                  "planets/owners/build",
+                  "planets/owners/models-and-pictures",
+                  "planets/owners/characters",
+                  "planets/owners/own-quests",
+                  "planets/owners/manage",
+                  "planets/owners/costs"
+                ]
+              },
+              {
                 "group": "社区功能",
                 "pages": [
                   "community/nodes",
@@ -136,6 +161,17 @@
                   "minigames/rulesets",
                   "minigames/publishing"
                 ]
+              },
+              {
+                "group": "星球开发",
+                "pages": [
+                  "planets/dev/introduction",
+                  "planets/dev/quickstart",
+                  "planets/dev/protocol",
+                  "planets/dev/events-and-devices",
+                  "planets/dev/new-topics",
+                  "planets/dev/publishing-and-safety"
+                ]
               }
             ]
           }
@@ -174,6 +210,31 @@
                   "en/features/hidden-content",
                   "en/features/read-permission",
                   "en/features/trades"
+                ]
+              },
+              {
+                "group": "NodeLoc Planets",
+                "pages": [
+                  "en/planets/overview",
+                  "en/planets/first-steps",
+                  "en/planets/avatar-and-clothes",
+                  "en/planets/quests-and-rewards",
+                  "en/planets/blackout",
+                  "en/planets/planets-and-people",
+                  "en/planets/safety-and-privacy",
+                  "en/planets/faq"
+                ]
+              },
+              {
+                "group": "Planet Owners",
+                "pages": [
+                  "en/planets/owners/overview",
+                  "en/planets/owners/build",
+                  "en/planets/owners/models-and-pictures",
+                  "en/planets/owners/characters",
+                  "en/planets/owners/own-quests",
+                  "en/planets/owners/manage",
+                  "en/planets/owners/costs"
                 ]
               },
               {
@@ -266,6 +327,17 @@
                   "en/minigames/realtime",
                   "en/minigames/rulesets",
                   "en/minigames/publishing"
+                ]
+              },
+              {
+                "group": "Planet Development",
+                "pages": [
+                  "en/planets/dev/introduction",
+                  "en/planets/dev/quickstart",
+                  "en/planets/dev/protocol",
+                  "en/planets/dev/events-and-devices",
+                  "en/planets/dev/new-topics",
+                  "en/planets/dev/publishing-and-safety"
                 ]
               }
             ]

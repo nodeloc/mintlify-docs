@@ -1,0 +1,174 @@
+---
+title: "Quickstart"
+description: "In ten minutes, let your own program answer for a character on your street"
+---
+
+At the end of this page, your planet has a character that chats a little, asks quiz questions, and shows people around, controlled by a program on your computer.
+
+You need:
+
+- Your own planet, already published, with at least one [named character](/en/planets/owners/characters#place-a-person-with-a-name) on the street.
+- A computer with [Node.js](https://nodejs.org) 22 or newer. Windows, macOS, and Linux all work.
+
+The examples use the fruit seller from the **Night market** template. Any character on your street will do.
+
+## Connect the example program
+
+<Steps>
+  <Step title="Create a bot and save its token">
+    Stand on your planet and open **Manage → Bots**. Enter a name under **New bot** and select **Create**.
+
+    The token and the address for new topics are shown only once. Save them before you select **Saved it**. If you lose the token, delete the bot and make a new one.
+
+    <Frame caption="A new bot. The commands on the right already contain the token (hidden in this picture)">
+      <img src="/images/planets/en/dev-bot-token.webp" alt="The Bots page: on the left the token and the address for new topics, shown only once, on the right the three steps to connect" />
+    </Frame>
+  </Step>
+  <Step title="Pick who it speaks for">
+    Select **Build**, then select a person on the street. Set **Who answers** to **A bot**, and choose the new bot under **Which bot**.
+
+    <Frame>
+      <img src="/images/planets/en/dev-person.webp" alt="The fruit seller is selected while building. On the right, Who answers is set to A bot and the bot is chosen" />
+    </Frame>
+
+    Keep the written lines. The character says them while your program is off.
+  </Step>
+  <Step title="Publish">
+    Until you publish, the program cannot find the character.
+  </Step>
+  <Step title="Download the program">
+    Open a terminal in an empty folder and run the **Download command** from the Bots page:
+
+    ```bash
+    node -e "fetch('https://planet.nodeloc.com/bot/realtime-npc.mjs').then(r=>r.text()).then(t=>fs.writeFileSync('realtime-npc.mjs',t))"
+    ```
+
+    You now have `realtime-npc.mjs` in the folder. It is a single file and needs no other packages.
+  </Step>
+  <Step title="Start it">
+    Replace `npb_…` with your token:
+
+    ```bash
+    node realtime-npc.mjs npb_… wss://planet.nodeloc.com/npc/gateway
+    ```
+
+    These two lines mean that it is connected. The example program speaks Chinese. They say “connecting to …” and “connected to vps, controlling 陈姐”:
+
+    ```text
+    正在连接 wss://planet.nodeloc.com/npc/gateway
+    已连上 vps，控制 陈姐
+    ```
+
+    The Bots page also changes to **Online**.
+  </Step>
+  <Step title="Talk to the character">
+    Walk up to the character and talk. The answer now comes from your program, in Chinese. The next section replaces it with your own words.
+  </Step>
+</Steps>
+
+Press `Ctrl+C` to stop the program. If you talk to the character again, it says your written lines.
+
+<Note>
+A token in the start command is fine for a try. To keep the program running, put the token in a file as described in [Running it safely](/en/planets/dev/publishing-and-safety#keep-it-running).
+</Note>
+
+## Make it your own
+
+`realtime-npc.mjs` has two halves:
+
+- The **first half** is `NpcBot`, a small library for the connection. It takes care of sign-in, heartbeats, and reconnecting. Leave it as it is.
+- The **second half** is the example. It starts with the comment that says `实时 NPC 示例`.
+
+Replace the whole second half with this, and you have a minimal program:
+
+```js
+new NpcBot({
+  token: process.argv[2],
+  url: process.argv[3],
+  onReady: ({ planet, npcs }) => console.log(`Connected to ${planet}, controlling ${npcs.map((n) => n.name).join(", ")}`),
+  onError: (e) => console.error(e.code, e.message),
+  onTalk({ npc, user, text, choice }, bot) {
+    if (choice === "wave") { bot.emote(npc, "wave"); return "See you."; }
+    if (text) return { text: `"${text}". Noted.`, input: true };
+    return { text: `Hello, ${user.name}. Any message for the owner?`, choices: [{ id: "wave", label: "No, bye" }], input: true };
+  },
+}).start();
+```
+
+Start it again and talk to the character:
+
+```text
+陈姐:  Hello, Robin. Any message for the owner?
+Robin: The sign is broken
+陈姐:  "The sign is broken". Noted.
+```
+
+`onTalk` runs every time somebody opens the dialogue, picks a choice, or types something. They see whatever it returns.
+
+| You get | What it is |
+| --- | --- |
+| `npc` | ID of the character they talk to |
+| `user` | Who is talking: `id`, `name`, `role` |
+| `text` | What they typed. Missing if they typed nothing |
+| `choice` | The `id` of the choice they picked. Missing if they picked none |
+| `visit`, `room` | Temporary code and room (the game calls it a shard), see [Events and devices](/en/planets/dev/events-and-devices) |
+
+If both `text` and `choice` are missing, they have just opened the dialogue.
+
+| You return | What it is |
+| --- | --- |
+| `text` | The answer, up to 400 characters. If this is all you need, return a plain string |
+| `choices` | Up to 4 choices, each `label` up to 40 characters. An `id` can only have lowercase letters, digits, `-`, and `_` |
+| `input` | `true` lets them type |
+| `link` | An https link |
+
+Characters can also act. `bot.say(npc, "…")` speaks in public, `bot.emote(npc, "wave")` makes a gesture, and `bot.move(npc, 5, 8)` walks to a position. Positions are in metres from the centre of the planet. x points east, z points south.
+
+## Use a language model
+
+Change `think()` in the example. It receives what the person typed and returns what to say. It comes with a few fixed rules. Replace it with this to use any service that offers a `chat/completions` endpoint:
+
+```js
+async function think(text, user) {
+  const r = await fetch(process.env.LLM_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.LLM_KEY}` },
+    body: JSON.stringify({
+      model: process.env.LLM_MODEL,
+      messages: [
+        { role: "system", content: "You sell fruit at a night market. Keep it short, one or two sentences at a time." },
+        { role: "user", content: text },
+      ],
+    }),
+    signal: AbortSignal.timeout(5000),
+  }).catch(() => null);
+  if (!r?.ok) return "Sorry, my mind wandered. Say that again?";
+  return (await r.json()).choices[0].message.content;
+}
+```
+
+Put the address, the key, and the model name of the service in the environment variables `LLM_URL`, `LLM_KEY`, and `LLM_MODEL`.
+
+- Try to answer within 6 seconds. After 6 seconds the person sees your written lines first. An answer within 30 seconds still arrives. Pick a fast model and keep the answers short.
+- The text comes from strangers, and some will try to trick the model. Do not put keys in the prompt, and do not let the model run commands.
+- What people say is passed on to that service. Do not use it to collect private information.
+
+## Nothing happens
+
+<AccordionGroup>
+  <Accordion title="It prints bad_token">
+    The token is mistyped, or the bot was deleted. Create a new one.
+  </Accordion>
+  <Accordion title="It says it controls 0 NPCs (控制 0 个 NPC)">
+    No character is assigned to this bot yet, or you have not published since.
+  </Accordion>
+  <Accordion title="It prints replaced">
+    The same token was started somewhere else. Only one program can use a token at a time, and the newest one wins.
+  </Accordion>
+  <Accordion title="It says it is not connected yet (还没连上)">
+    Check the address and your network. The program keeps trying.
+  </Accordion>
+  <Accordion title="The program is online, but the character says the written lines">
+    The program did not answer within 6 seconds, or its answer was refused. Look for an error code in the terminal, such as `invalid_op` (the answer was empty or longer than 400 characters) or `bad_words` (it contains words that are not allowed).
+  </Accordion>
+</AccordionGroup>

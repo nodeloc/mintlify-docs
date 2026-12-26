@@ -1,0 +1,82 @@
+---
+title: "Developer overview"
+description: "Control the characters, doors, and lights of your planet from your own program: what it can do and what it learns"
+---
+
+Planet owners can connect their own program to their planet. The program can speak for characters on the street and switch doors and lights. It can also learn that somebody arrived or walked into a certain area.
+
+Your program connects to the game over WebSocket. It can run on your computer at home, needs no public address, and can be written in any language.
+
+Only the owner can connect a program, with up to 5 bots per planet. If you have no planet yet, start with the [owner's guide](/en/planets/owners/overview).
+
+## Three ways to connect
+
+| Way | Good for | Code needed |
+| --- | --- | --- |
+| [Written lines](/en/planets/owners/characters#write-a-conversation) | Directions, introductions | No, you write them while building |
+| A bot | Language models, quizzes, guides, puzzles | Yes. Start with the [Quickstart](/en/planets/dev/quickstart) |
+| [New topic announcements](/en/planets/dev/new-topics) | A character says it out loud when your node has a new topic | No |
+
+One bot can control characters and announce topics at the same time.
+
+## What a program can do
+
+| It can | Details |
+| --- | --- |
+| Answer people who talk to its characters | One line and up to 4 choices. It can also let people type, and add an https link |
+| Make a character speak in public | Shown above the character's head and in the chat, for everyone on the planet |
+| Make a character act and walk | 8 gestures such as waving, nodding, and clapping. Walks to any position you give |
+| Switch doors and lights | Buildings on your planet, and items you have given a name |
+| Decide a quest step | The step **Decided by your program** in [your own quests](/en/planets/owners/own-quests) |
+
+One bot can control several characters. A planet has up to 12 named characters.
+
+<Frame caption="A character controlled by a bot is translucent and has “Bot” next to the name">
+  <img src="/images/planets/en/dev-talk.webp" alt="A player talks to a translucent fruit seller. The dialogue has one choice and a field to type in" />
+</Frame>
+
+## What a program cannot do
+
+- It cannot act on other planets or on the main planet.
+- It cannot change the planet's look, rules, or draft. It cannot remove, mute, or ban anyone.
+- It cannot move energy or give reputation and titles.
+- It cannot act for a player, or control characters that were not assigned to it.
+
+## What a program learns
+
+When somebody talks to one of its characters, the program receives:
+
+- their username and their number in the game;
+- their role on this planet: owner, moderator, co-builder, resident, or visitor;
+- what they typed, or the choice they picked.
+
+A program can also ask to hear what happens on the planet: somebody arrived or left, walked into or out of an area you marked, or used something. It then gets only a **temporary code**, not who it is. The code is new on every visit. Once that person has talked to one of its characters, the messages for the rest of that visit also carry the username.
+
+A program does not learn:
+
+- what players say to each other;
+- what anyone looks like, or their exact position;
+- who is muted or penalized;
+- whether somebody is in a place you have not marked.
+
+Everyone can see that a planet runs a program: the planet's page in the game says so. See [What players see](/en/planets/dev/publishing-and-safety#what-players-see).
+
+## Next
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="play" href="/en/planets/dev/quickstart">
+    Ten minutes to a character that is answered by your program.
+  </Card>
+  <Card title="Protocol" icon="file-code" href="/en/planets/dev/protocol">
+    All messages, limits, errors, and close codes. For writing a client in another language.
+  </Card>
+  <Card title="Events and devices" icon="door-open" href="/en/planets/dev/events-and-devices">
+    A door that opens after the right answer, a lamp that goes out when somebody steps near it, a quest step judged by your program.
+  </Card>
+  <Card title="New topic announcements" icon="megaphone" href="/en/planets/dev/new-topics">
+    Let a character announce new topics of your node.
+  </Card>
+  <Card title="Running it safely" icon="shield-check" href="/en/planets/dev/publishing-and-safety">
+    Keep it running, protect the token, know what players see, and what happens with reports.
+  </Card>
+</CardGroup>

@@ -1,0 +1,94 @@
+---
+title: "Running it safely"
+description: "Keep your program running, protect the token, know what players see, and who is responsible for what is said"
+---
+
+## Keep it running
+
+For a try, the token can be part of the start command. To keep the program running, put it in a file. Create `.env` next to `realtime-npc.mjs` with two lines:
+
+```text
+NPC_TOKEN=npb_…
+NPC_GATEWAY=wss://planet.nodeloc.com/npc/gateway
+```
+
+Then start it like this:
+
+```bash
+node --env-file=.env realtime-npc.mjs
+```
+
+The example program reads them by itself. If you have written your own second half, change its first two lines to:
+
+```js
+  token: process.env.NPC_TOKEN,
+  url: process.env.NPC_GATEWAY,
+```
+
+If the network fails or the game restarts, `NpcBot` reconnects by itself, waiting a little longer each time, up to half a minute. It stops trying if the token no longer works or was used somewhere else. Then look at what it printed.
+
+It is fine if your program is off. The characters say their written lines, the doors are open, and the lights are on.
+
+## Protect the token
+
+Whoever has the token can make your characters say anything.
+
+- Do not leave it in a start command for long. Other users of the same machine can see it.
+- Keep it out of public repositories, screenshots, and logs.
+- Do not give it to anyone. People who help you build are [co-builders](/en/planets/owners/manage#residents-and-co-builders) and do not need it.
+- If it leaks, delete the bot under **Manage → Bots**. The token stops working at once, and a running program is disconnected. Then create a new one.
+
+When a node gets a new owner, all its bots are deleted, and their tokens and addresses stop working at once. The new owner has to create their own.
+
+## Do not go too fast
+
+The game limits every connection, see [Limits](/en/planets/dev/protocol#limits). Keep three things in mind:
+
+- After `rate_limited`, that message was not carried out. Wait a little before you send it again.
+- Characters can speak in public about once every two seconds. Constant talking annoys the people on the street.
+- Too many errors close the connection with code 4008. Find the reason before you connect again.
+
+## Do not trust what people type
+
+`text` and `choice` come from the player's side and can be anything.
+
+- Do not build commands or database queries from them.
+- Accept a `choice` only if it is one you offered.
+- Do not put keys in the prompt of a language model.
+- To recognize somebody, use `user.id`. It is filled in by the server and reliable. A `user.name` can change.
+
+## What players see
+
+- A character controlled by a bot is translucent and has **Bot** next to the name.
+- While your program thinks, the dialogue says **Answering**.
+- The planet's page says that the owner runs their own program here.
+
+The text depends on whether you have used `watch`:
+
+<CodeGroup>
+```text Characters, doors, lights
+The owner runs their own program here. It controls people, doors or lights, and learns who you are only once you talk to one of its people.
+```
+
+```text With events
+The owner runs their own program here. It sees that somebody came, roughly where they are and what they use. It learns that it was you only once you talk to one of its people.
+```
+</CodeGroup>
+
+<Frame>
+  <img src="/images/planets/en/dev-notice.webp" alt="The planet's page. A paragraph on the left says that the owner runs their own program here" />
+</Frame>
+
+The game's privacy policy also says what a program receives. You are responsible for what your program stores and which services it passes things on to. Do not store what you do not need.
+
+## You are responsible for what is said
+
+What characters say has to follow the rules, like any other text on your planet. That includes mistakes of a language model.
+
+- Lines with words that are not allowed are not delivered. Your program receives `bad_words`.
+- Do not make anyone believe that staff is speaking.
+- Do not ask players for passwords, codes, or payments.
+
+Players can select **Report** in the dialogue. What the character recently said in public, and what it said and offered to this player, is sent to staff along with the report. Only staff can see these reports.
+
+While an owner is banned from the whole game, the token does not work. A running program is disconnected within half a minute. After the ban ends, start the program again.
