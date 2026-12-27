@@ -109,6 +109,8 @@ export default {
 
 One run of `play` from start to end is one round. Players can do four things: walk, step into a circle or up to a thing, press a button, and answer a question. There is no jumping and no fighting.
 
+For a game with a score, put `best: "high"` at the top of the file to rank higher scores first, or `best: "low"` when less is better, such as time or steps. The game then shows the ten best of the day and keeps everyone's best result. The author is not ranked.
+
 Everything else is in the [manual](https://planet.nodeloc.com/dev/games.txt): every call, the ten places, the names of the pieces, common mistakes, and a complete small escape room.
 
 ## Choose the view
@@ -150,6 +152,8 @@ Then set `map` to `"planet"`. The tool lists everything on the planet that has a
 
 This gets the published version of the planet. For changes you have not published yet, add `--draft`. A draft works with `try` and `dev`. Run the command again after you change the planet.
 
+A draft cannot go live. To give your game its own version of the place without showing it to visitors, open the **Publish** step in the editor and select **For games only, not live**. The page then shows the command to run. Your draft stays, so you can keep building. Only the planet owner has this button.
+
 ## Make a long escape room
 
 A round can last up to 120 minutes. These calls help with long games:
@@ -182,17 +186,23 @@ Good to know:
     After `-m`, write a few words about what is new in this version. First, robots play 30 rounds on your computer. If something is wrong, the tool tells you and uploads nothing.
   </Step>
   <Step title="Wait for the trial">
-    After the upload, robots play the same 30 rounds on our side. This takes a few minutes for a short game, and about an hour for a long one. If you don't want to wait, press Ctrl+C and check later with `versions`.
+    After the upload, robots play the same 30 rounds on our side. This takes a few minutes for a short game, and about half an hour for a long one. If you don't want to wait, press Ctrl+C and check later with `versions`.
   </Step>
-  <Step title="First version: wait for staff">
-    When the first version has passed the trial, staff look at it and play it before it goes live. The answer comes to your **Messages** in the game.
+  <Step title="Wait for the AI review">
+    Once the version has passed the trial, an AI looks at its content, usually within a few minutes. If it passes, it goes live by itself. The answer comes to your **Messages** in the game.
   </Step>
   <Step title="Share the link">
     Once it is live, it is listed under **Games**. Its address is `https://planet.nodeloc.com/g/` followed by the id of the game. In **My games**, select **Copy the link to the game**.
   </Step>
 </Steps>
 
-Once a version has gone live, run `push` again whenever you change the game. The new version goes live by itself when it passes the trial, and the address stays the same. The round being played goes on to its end. The next one uses the new version. Until a version has gone live, staff look at every version.
+Once a version has gone live, run `push` again whenever you change the game. Every version goes through the trial and the AI review. When it has passed both, it goes live by itself, and the address stays the same. Until then the old version stays live. The round being played goes on to its end. The next one uses the new version.
+
+### What the AI looks at
+
+It reads the name, the description, the release note, the words that appeared in the trial, and the whole code. It only looks for content that others should not be shown, such as sexual content, gambling, or scams. It does not judge whether the game is fun. Horror, fights, and scores or coins inside the game are fine. Text that is hidden on purpose so that nobody can read it, such as a long encoded string, does not pass.
+
+What does not pass and what is sent to the AI is explained under [AI review](/en/planets/safety-and-privacy#ai-review).
 
 ### Commands for a published game
 
@@ -223,7 +233,7 @@ The first `push` writes `game.json` next to `game.js`. It holds the id of the ga
 
 ### Your own planet as the place
 
-- Only a published version of the planet works. If `place.json` holds a draft, publish the planet, run `place` again without `--draft`, and then `push`.
+- Only a published version of the planet works. If `place.json` holds a draft, publish the planet and run `place` again without `--draft`. Or save a version for games only and run the command it shows. Then `push`.
 - When the planet changes later, the game keeps the version it was made for. To use the new one, run `place` and then `push`.
 - If the planet belongs to someone else, its owner [can say no](/en/planets/owners/manage#games-played-on-your-planet). The game then goes back to its last version with another place, or closes if there is none.
 
@@ -295,10 +305,13 @@ Players can report a game. Staff then see its name, its author, and the words it
     See which of these it says:
 
     - **waiting for its trial**: only one version is tried out at a time. If others are ahead of you or the server is busy, you wait in line. Don't upload again. The trial starts by itself.
-    - **waiting for staff**: until a version has gone live, staff look at every version. After that, they sometimes ask to see later ones too. A person has to look at it, and there is no fixed time. The answer comes to your **Messages**. If you change something in the meantime, run `push` again. Once the new version passes its trial, nobody needs to look at the old one.
+    - **in AI review** (the tool says **in review**): this usually takes a few minutes, and longer when the AI cannot be reached. The answer comes to your **Messages**. If you change something in the meantime, run `push` again. Once the new version passes its trial, the old one no longer needs a look.
+    - **waiting for staff** (the tool says **in review** here too): if staff have stopped the game, a person has to look at the new version. There is no fixed time.
   </Accordion>
   <Accordion title="My version did not pass">
-    Fix what it says and run `push` again. A version that did not pass does not affect the one that is live. If staff said no, the reason is in **Messages** and in **My games**.
+    Fix what it says and run `push` again. A version that did not pass does not affect the one that is live.
+
+    If the content did not pass the review, the reason is in **Messages** and in **My games**. If you think that is wrong, select **This seems wrong, ask staff to look** below that version in **My games**. You can ask once for each version. If staff approve it, it goes live by itself, unless a newer version is live already.
   </Accordion>
   <Accordion title="How do I take my game down?">
     Run `node ../game.mjs close`, or select **Close it** in **My games**. The game disappears from the list, and rounds being played stop at once. You can open it again any time.

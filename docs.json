@@ -67,6 +67,7 @@
                   "planets/owners/characters",
                   "planets/owners/own-quests",
                   "planets/owners/manage",
+                  "planets/owners/visitors",
                   "planets/owners/costs"
                 ]
               },
@@ -236,6 +237,7 @@
                   "en/planets/owners/characters",
                   "en/planets/owners/own-quests",
                   "en/planets/owners/manage",
+                  "en/planets/owners/visitors",
                   "en/planets/owners/costs"
                 ]
               },
