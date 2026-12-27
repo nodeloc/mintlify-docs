@@ -83,7 +83,7 @@ export default {
   name: ["抢箱子", "Crates"],                  // [Chinese, English], or just one string
   about: ["一分钟，谁捡的箱子多。", "One minute. Grab the most crates."],
   players: [1, 6],                             // fewest and most players, 8 at most
-  minutes: 2,                                  // longest round, 1 to 10 minutes
+  minutes: 2,                                  // longest round, 1 to 120 minutes
   map: "yard",                                 // the place
   late: true,                                  // people who come late can play at once
 
@@ -109,7 +109,7 @@ export default {
 
 One run of `play` from start to end is one round. Players can do four things: walk, step into a circle or up to a thing, press a button, and answer a question. There is no jumping and no fighting.
 
-Everything else is in the [manual](https://planet.nodeloc.com/dev/games.txt): every call, the nine places, the names of the pieces, common mistakes, and a complete small escape room.
+Everything else is in the [manual](https://planet.nodeloc.com/dev/games.txt): every call, the ten places, the names of the pieces, common mistakes, and a complete small escape room.
 
 ## Choose the view
 
@@ -125,7 +125,7 @@ Players are told before they go in. The view changes when they enter and goes ba
 
 ## Choose the place
 
-Set `map` to the name of a place. Nine are ready to use:
+Set `map` to the name of a place. Ten are ready to use:
 
 | `map` | What it is |
 | --- | --- |
@@ -138,6 +138,7 @@ Set `map` to the name of a place. Nine are ready to use:
 | `oldtown` | An old town |
 | `waste` | A camp in the wasteland |
 | `campus` | A campus |
+| `college` | An old college at night, four stone wings with ten rooms, good for long escape rooms |
 
 You can also use your own planet, if you are its owner or a [co-builder](/en/planets/owners/manage#residents-and-co-builders). Put the word after `/p/` in the address of your planet in place of `my-star`:
 
@@ -148,6 +149,27 @@ node ../game.mjs place my-star --en
 Then set `map` to `"planet"`. The tool lists everything on the planet that has a name. Your program can put buttons on those things and switch their doors and lights. Small things such as cabinets and tables need a name first: select one in the editor and open **For programs**.
 
 This gets the published version of the planet. For changes you have not published yet, add `--draft`. A draft works with `try` and `dev`. Run the command again after you change the planet.
+
+## Make a long escape room
+
+A round can last up to 120 minutes. These calls help with long games:
+
+| Call | What it does |
+| --- | --- |
+| `p.save({ room: 3 })`, `p.saved` | Saves the progress of one player. At the start of their next round it is in `p.saved`. It is deleted after sixty days without a change |
+| `r.paper({ title, lines })` | Gives players a sheet of paper: a letter, a list, a notice. It stays in their notebook, which opens with B |
+| `r.music("dread")` | Plays music until you choose another piece. `null` stops it |
+| `r.sound("knock", { at: door })` | A sound that comes from somewhere: a knock, steps, a whisper, thunder |
+| `r.torch(true)` | Gives everyone a torch. It only shows where the lights are off, so use it with `view: "first"` |
+| `r.ask(p, { text, number: [0, 9999] })` | A lock with a four-digit code, leading zeros included. `[0, 999]` makes three digits |
+
+The names of all music and sounds, and the limits of each call, are in the [manual](https://planet.nodeloc.com/dev/games.txt).
+
+Good to know:
+
+- If `minutes` is more than 15, a game can have 2 rounds open at the same time, and the whole site 4.
+- The trial and `try` only play the first 15 minutes. Play the rest yourself.
+- If a round is cut off or not finished, anything you did not save is lost. Save after every stage.
 
 ## Publish it for everyone
 
@@ -160,7 +182,7 @@ This gets the published version of the planet. For changes you have not publishe
     After `-m`, write a few words about what is new in this version. First, robots play 30 rounds on your computer. If something is wrong, the tool tells you and uploads nothing.
   </Step>
   <Step title="Wait for the trial">
-    After the upload, robots play the same 30 rounds on our side. This takes a few minutes. If you don't want to wait, press Ctrl+C and check later with `versions`.
+    After the upload, robots play the same 30 rounds on our side. This takes a few minutes for a short game, and about an hour for a long one. If you don't want to wait, press Ctrl+C and check later with `versions`.
   </Step>
   <Step title="First version: wait for staff">
     When the first version has passed the trial, staff look at it and play it before it goes live. The answer comes to your **Messages** in the game.
@@ -190,7 +212,7 @@ If you own a planet, you can also choose it under **Hang it on a planet of yours
 
 ### Keep game.json to yourself
 
-The first `push` writes `game.json` next to `game.js`. It holds the id of the game. With it, the next `push` is a new version of the same game. Without it, you get a new game. Keep the file, and leave it out when you give the folder to someone else.
+The first `push` writes `game.json` next to `game.js`. It holds the id of the game. With it, the next `push` is a new version of the same game. Without it, you get a new game. If you already have a game with the same name, the upload is refused and you are told the id of that game. Keep the file, and leave it out when you give the folder to someone else.
 
 ### Limits to know
 
@@ -291,7 +313,7 @@ Players can report a game. Staff then see its name, its author, and the words it
     - Staff stopped it: the reason is shown there. Repair the game and `push` a new version. Once staff have accepted it, the game is open again. Until then, `open` and `back` do not work. If you have questions, ask staff in the community.
   </Accordion>
   <Accordion title="I lost game.json">
-    Don't run `push` yet, or you get a new game. Run `node ../game.mjs versions --en` in this folder. It lists the id and the name of each of your games. Make a new `game.json` next to `game.js` and put the id in it:
+    Run `node ../game.mjs versions --en` in this folder. It lists the id and the name of each of your games. Make a new `game.json` next to `game.js` and put the id in it:
 
     ```json
     {"games":{"https://planet.nodeloc.com":"id"}}
