@@ -1,6 +1,6 @@
 ---
 title: "Write a small game"
-description: "One JavaScript file is a multiplayer game, and friends join with a link"
+description: "One JavaScript file is a multiplayer game. Try it with friends, then publish it for everyone"
 ---
 
 Escape rooms, races for crates, quizzes, tag: you can write them yourself. A game is one JavaScript file with nothing but the rules in it: where a circle lights up, who stepped in, how many points that is worth, and when it ends. Walking, networking, graphics, and the buttons on phones are taken care of.
@@ -15,8 +15,9 @@ Escape rooms, races for crates, quizzes, tag: you can write them yourself. A gam
 Making games is by invitation for now. If you want in, tell the staff in the community.
 </Note>
 
-- You can write games and play them with friends. The program runs on **your own computer**. People can only join while your computer and the tool are running.
-- You cannot publish a game for everyone yet.
+- **Play with friends.** The program runs on your own computer. People can only join while your computer and the tool are running.
+- **Publish for everyone.** You upload the game. Once it passes, the program runs on NodeLoc's server, and people can play while your computer is off. See [Publish it for everyone](#publish-it-for-everyone).
+- At most 8 rounds of published games can be open at the same time on the whole site, automatic trials included. When all are taken, wait a few minutes. Test versions on your own computer do not count.
 - There is no pay for making games, and you cannot charge players.
 
 You can start writing without an invitation. The commands `new` and `try` need no account and no network.
@@ -70,6 +71,8 @@ The full manual is in Chinese. An AI reads it well, and `game.d.ts` lists every 
     Leave it running while you change `game.js`. Each time you save, the table starts a new round with the new version. Press Ctrl+C to stop.
   </Step>
 </Steps>
+
+When it plays well, you can [publish it for everyone](#publish-it-for-everyone).
 
 ## A complete example
 
@@ -142,30 +145,119 @@ You can also use your own planet, if you are its owner or a [co-builder](/en/pla
 node ../game.mjs place my-star --en
 ```
 
-Then set `map` to `"planet"`. The tool lists everything on the planet that has a name. Your program can put buttons on those things and switch their doors and lights. Small things such as cabinets and tables need a name first: select one in the editor and open **For programs**. Run the command again after you change the planet.
+Then set `map` to `"planet"`. The tool lists everything on the planet that has a name. Your program can put buttons on those things and switch their doors and lights. Small things such as cabinets and tables need a name first: select one in the editor and open **For programs**.
+
+This gets the published version of the planet. For changes you have not published yet, add `--draft`. A draft works with `try` and `dev`. Run the command again after you change the planet.
+
+## Publish it for everyone
+
+<Steps>
+  <Step title="Upload it">
+    ```bash
+    node ../game.mjs push -m "first version" --en
+    ```
+
+    After `-m`, write a few words about what is new in this version. First, robots play 30 rounds on your computer. If something is wrong, the tool tells you and uploads nothing.
+  </Step>
+  <Step title="Wait for the trial">
+    After the upload, robots play the same 30 rounds on our side. This takes a few minutes. If you don't want to wait, press Ctrl+C and check later with `versions`.
+  </Step>
+  <Step title="First version: wait for staff">
+    When the first version has passed the trial, staff look at it and play it before it goes live. The answer comes to your **Messages** in the game.
+  </Step>
+  <Step title="Share the link">
+    Once it is live, it is listed under **Games**. Its address is `https://planet.nodeloc.com/g/` followed by the id of the game. In **My games**, select **Copy the link to the game**.
+  </Step>
+</Steps>
+
+Once a version has gone live, run `push` again whenever you change the game. The new version goes live by itself when it passes the trial, and the address stays the same. The round being played goes on to its end. The next one uses the new version. Until a version has gone live, staff look at every version.
+
+### Commands for a published game
+
+Put `node ../game.mjs` in front of each:
+
+| Command | What it does |
+| --- | --- |
+| `versions` | Shows how far each version is, and why the newest one did not pass |
+| `back 3` | Makes version 3 the live one again. Only versions that passed can go live |
+| `logs` | Shows the log of the newest trial, and what went wrong in recent rounds |
+| `close` | Closes the game for now. Rounds being played stop at once |
+| `open` | Opens a game that you closed yourself |
+
+You can also see and do all of this in **My games**. Deleting a game is only possible there.
+
+If you own a planet, you can also choose it under **Hang it on a planet of yours** in **My games**. The card of the game then names the planet, and one tap leads there. This is not the same as using the planet as the place.
+
+### Keep game.json to yourself
+
+The first `push` writes `game.json` next to `game.js`. It holds the id of the game. With it, the next `push` is a new version of the same game. Without it, you get a new game. Keep the file, and leave it out when you give the folder to someone else.
+
+### Limits to know
+
+- You can have up to 5 games and upload up to 20 times a day.
+- While a version is still in its trial, you cannot upload the next one.
+- If a version keeps failing, the game goes back by itself to the version before it that passed. If there is none, the game closes. You get a message. Upload a repaired version, and once it passes, the game is open again.
+- The end of the [manual](https://planet.nodeloc.com/dev/games.txt) says how large the file can be and how much memory a round gets.
+
+### Your own planet as the place
+
+- Only a published version of the planet works. If `place.json` holds a draft, publish the planet, run `place` again without `--draft`, and then `push`.
+- When the planet changes later, the game keeps the version it was made for. To use the new one, run `place` and then `push`.
+- If the planet belongs to someone else, its owner [can say no](/en/planets/owners/manage#games-played-on-your-planet). The game then goes back to its last version with another place, or closes if there is none.
+
+### Why a version did not pass
+
+The tool tells you the line and the reason. These are common:
+
+| Reason | What to do |
+| --- | --- |
+| The program failed | Look at the line it names |
+| The round was not over after `minutes` | Let `play` reach its end, or call `r.end` |
+| Too much computing or memory | Compute less often: if something runs all the time, as in `r.every(0.1, …)`, use a longer interval. Also look for a list that keeps growing |
+| The round is over after a second or two | Most likely `await` is missing before `r.wait`, `r.next`, or `r.ask` |
+| A circle is inside a wall or in water, a button is out of reach, a piece has a wrong name, or there are too many things | Pick places with `r.spots`, look up names with `node ../game.mjs kit`, and `remove()` what is used up |
+| A text has a word that is not allowed | Say it differently |
+| A question has a right answer, but none of the 30 rounds was solved | Check that `right` is correct and that people can reach the question |
+
+It usually also gives you a command such as `try --seed 7 --people 2`. Run it to see the same round on your own computer.
+
+### What you get to see
+
+In **My games**:
+
+- How many rounds were played in the last seven days, and in all. Rounds that only you played do not count.
+- The last 50 rounds: when, which version, how many people, how long, and how each one ended.
+- The error message if the program failed. It is kept for seven days, and names of players in it are replaced by p1, p2.
+- What the newest version wrote with `console.log` in its trial.
+
+You are not told who played. What `console.log` writes in rounds with real players is not kept.
 
 ## What players see
 
-A link first shows a short question:
+The link to a **test version** first shows a short question:
 
 <Frame>
   <img src="/images/planets/en/dev-game-ask.webp" alt="The door of the example game: marked Test version, with the author, the number of players and the length, a line saying it is first person only, a line saying the program runs on the author's own computer, and two buttons, Not now and Go in" />
 </Frame>
 
-Your program knows each player's username, where they are in the place, what they press, and what they answer. It does not know what they say in chat, their tier, their email, or what their character looks like.
+A **published game** does not ask this. Its link opens the card of the game, with the author, the number of players, the length, the view, and the place. Select **Play** to go in.
 
-Players can report a game. Staff then see its name, its author, and the words the reporting player saw in that round.
+During a round, your program knows each player's username, where they are in the place, what they press, and what they answer. It does not know what they say in chat, their tier, their email, or what their character looks like. A test version runs on your computer, so you can see these things too. Once the game is published, you only see [what is listed above](#what-you-get-to-see).
+
+Players can report a game. Staff then see its name, its author, and the words it has shown to the reporting player.
 
 ## Rules
 
-- Words in a game follow the same rules as all other words on planets. Don't pose as staff, don't ask for accounts, passwords, or codes, and leave out web addresses and contact details. Lines like that are not shown.
-- Staff can stop a game at any time, and can take back the permission to make games.
+- Words in a game follow the same rules as all other words on planets. Don't pose as staff, don't ask for accounts, passwords, or codes, and leave out web addresses and contact details. Lines like that are not shown. If the trial meets one, the version does not pass.
+- If the name or the description has a word that is not allowed, the upload is refused.
+- Staff can stop a game at any time. The reason comes to your **Messages**. They can also take back the permission to make games.
 
 ## The key
 
 - Everyone has one key. If you lose it, select **Replace it**. The old one stops working at once, and a test version that is running gets cut off.
 - If you don't sign in to the game for thirty days, the key is paused. Sign in once and it works again.
-- Don't give it to anyone or post it. Whoever has it can open test versions in your name.
+- Published games stay open when the key is paused, replaced, or deleted.
+- Don't give it to anyone or post it. Whoever has it can open test versions and upload games in your name.
 
 <Warning>
 `game.js` is a program that runs on your computer. If somebody gave it to you or an AI wrote it, read it before you run it.
@@ -174,7 +266,38 @@ Players can report a game. Staff then see its name, its author, and the words th
 ## Common questions
 
 <AccordionGroup>
-  <Accordion title="The link no longer works">
+  <Accordion title="The tool says push is not open yet">
+    Your copy of the tool is old. Download `game.mjs` again as in the [first step](#make-a-first-game) and replace the old file. You don't need to paste the key again.
+  </Accordion>
+  <Accordion title="My upload keeps waiting">
+    See which of these it says:
+
+    - **waiting for its trial**: only one version is tried out at a time. If others are ahead of you or the server is busy, you wait in line. Don't upload again. The trial starts by itself.
+    - **waiting for staff**: until a version has gone live, staff look at every version. After that, they sometimes ask to see later ones too. A person has to look at it, and there is no fixed time. The answer comes to your **Messages**. If you change something in the meantime, run `push` again. Once the new version passes its trial, nobody needs to look at the old one.
+  </Accordion>
+  <Accordion title="My version did not pass">
+    Fix what it says and run `push` again. A version that did not pass does not affect the one that is live. If staff said no, the reason is in **Messages** and in **My games**.
+  </Accordion>
+  <Accordion title="How do I take my game down?">
+    Run `node ../game.mjs close`, or select **Close it** in **My games**. The game disappears from the list, and rounds being played stop at once. You can open it again any time.
+
+    If you don't want it any more, select **Delete this game**. Every version and the count of rounds are deleted for good. The files on your computer stay.
+  </Accordion>
+  <Accordion title="My game closed by itself">
+    **My games** says why.
+
+    - It kept failing: upload a repaired version. Once it passes, the game is open again.
+    - Its place can no longer be used, or the owner of the planet said no: choose another place and upload a new version. If the planet can be used again, run `open`.
+    - Staff stopped it: the reason is shown there. Repair the game and `push` a new version. Once staff have accepted it, the game is open again. Until then, `open` and `back` do not work. If you have questions, ask staff in the community.
+  </Accordion>
+  <Accordion title="I lost game.json">
+    Don't run `push` yet, or you get a new game. Run `node ../game.mjs versions --en` in this folder. It lists the id and the name of each of your games. Make a new `game.json` next to `game.js` and put the id in it:
+
+    ```json
+    {"games":{"https://planet.nodeloc.com":"id"}}
+    ```
+  </Accordion>
+  <Accordion title="The link to my test version no longer works">
     If the tool stops or is offline for more than a minute, the table is closed. Run `dev` again to get a new link.
   </Accordion>
   <Accordion title="A stranger took a seat">
