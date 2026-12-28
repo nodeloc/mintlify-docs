@@ -32,12 +32,13 @@ When the blocks are not enough, you can upload models you made and put pictures 
 | --- | --- |
 | Format | GLB (glTF 2.0 binary) with the textures inside |
 | File size | 8 MB |
-| Triangles | 60,000 |
+| Triangles | 150,000 |
 | Textures | 8, up to 2048 pixels per side, PNG or JPEG |
 | Materials | 16 |
 | Placed on one planet | 8. The same model placed twice counts as two |
+| All models on one planet together | 480,000 triangles. The same model placed twice counts twice |
 
-Fewer triangles are better. Many visitors use a phone. Up to 10,000 triangles and textures of 1024 pixels are plenty.
+Fewer triangles are better. Many visitors use a phone. Up to 10,000 triangles and textures of 1024 pixels are usually plenty. Keep the high limit for the one or two models people look at most. **Upload a model** shows how many triangles your models have together.
 
 ### When you export
 
@@ -53,7 +54,8 @@ Fewer triangles are better. Many visitors use a phone. Up to 10,000 triangles an
 | Message | What to do |
 | --- | --- |
 | The file is too large, the limit is 8 MB. | Make the textures smaller, use fewer triangles |
-| It has … triangles, the limit is 60000. | Simplify the model and export it again |
+| It has … triangles, the limit is 150000. | Simplify the model and export it again |
+| The models placed here have … triangles together, the limit is 480000. | Take one away or use a simpler one |
 | It has … textures, the limit is 8. | Combine textures into one |
 | It has … materials, the limit is 16. | Combine materials |
 | The textures are not inside the file. Export it as GLB. | Export one .glb file, not a separate .gltf |
